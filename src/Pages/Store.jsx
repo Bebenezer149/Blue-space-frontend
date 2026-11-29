@@ -138,7 +138,7 @@ function Store() {
       <SEO
         title={storeTitle}
         description={storeDescription}
-        image={profilePicture || banner || undefined}
+        image={banner || profilePicture || undefined}
       />
       {/* Store Banner - Flex content on both mobile and desktop */}
       <div
