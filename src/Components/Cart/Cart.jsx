@@ -2,10 +2,14 @@ import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
+  Copy,
+  Gift,
   Info,
   LoaderCircle,
   Minus,
   Plus,
+  Share2,
   ShieldCheck,
   ShoppingBag,
   Trash2,
@@ -13,7 +17,9 @@ import {
 } from "lucide-react";
 import { toast } from "../../toast";
 import { apiFetch } from "../../api";
+import { FaWhatsapp } from "react-icons/fa";
 import { trackStoreEvent } from "../../storeTracking";
+import { API_URL } from "../../config";
 
 const DETAILS_STORAGE_KEY = "bs_checkout_details";
 
@@ -60,7 +66,11 @@ const inputClass = (hasError) =>
 
 const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName }) => {
   const [savedDetails] = useState(loadSavedDetails);
-  const [step, setStep] = useState(1); // 1: items, 2: delivery details
+  const [step, setStep] = useState(1); // 1: items, 2: delivery details, 3: Buy for me link
+  const [mode, setMode] = useState("self"); // "self" pays now, "buyForMe" shares a link for someone else to pay
+  const [message, setMessage] = useState("");
+  const [shareUrl, setShareUrl] = useState(null);
+  const [copied, setCopied] = useState(false);
   const [customer, setCustomer] = useState(savedDetails?.customer || "");
   const [phone, setPhone] = useState(savedDetails?.phone || "");
   const [deliveryTo, setDeliveryTo] = useState(savedDetails?.deliveryTo || "");
@@ -132,17 +142,12 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName }) => {
     event.preventDefault();
     if (loading || cart.length === 0) return;
     if (!validate()) return;
-
-    try {
-      if (rememberDetails) {
-        localStorage.setItem(DETAILS_STORAGE_KEY, JSON.stringify({ customer, phone, deliveryTo }));
-      } else {
-        localStorage.removeItem(DETAILS_STORAGE_KEY);
-      }
-    } catch {
-      // Storage unavailable; details just won't be remembered.
+    if (mode === "buyForMe") {
+      createShareLink();
+      return;
     }
 
+    rememberCheckoutDetails();
     setLoading(true);
     trackStoreEvent(storeSlug, "checkout_started");
     try {
@@ -166,6 +171,75 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName }) => {
     }
   }
 
+  function rememberCheckoutDetails() {
+    try {
+      if (rememberDetails) {
+        localStorage.setItem(DETAILS_STORAGE_KEY, JSON.stringify({ customer, phone, deliveryTo }));
+      } else {
+        localStorage.removeItem(DETAILS_STORAGE_KEY);
+      }
+    } catch {
+      // Storage unavailable; details just won't be remembered.
+    }
+  }
+
+  async function createShareLink() {
+    rememberCheckoutDetails();
+    setLoading(true);
+    try {
+      const response = await fetch(`${API_URL}/shared-carts`, {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({
+          store: storeSlug,
+          customer_name: customer.trim(),
+          phone_number: phone.trim(),
+          delivery_to: deliveryTo.trim(),
+          additional_notes: notes.trim(),
+          message: message.trim(),
+          items: cart.map((item) => ({ product_id: item.id, quantity: item.quantity })),
+        }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(result?.message || "Couldn't create your link. Please try again.");
+      setShareUrl(`${window.location.origin}/buy-for-me/${result.token}`);
+      setStep(3);
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function copyShareUrl() {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Couldn't copy the link");
+    }
+  }
+
+  async function nativeShare() {
+    try {
+      await navigator.share({ title: `Pay for my ${storeName || "Blue Space"} order`, text: shareText(), url: shareUrl });
+    } catch {
+      // Share sheet dismissed.
+    }
+  }
+
+  const shareText = () =>
+    `Hi! Could you help me pay for my order from ${storeName || "a Blue Space store"}? It's ${formatMoney(total)}. You can pay securely with MoMo here:`;
+
+  function startCheckout(nextMode) {
+    setMode(nextMode);
+    setErrors({});
+    setStep(2);
+  }
+
+  const isBuyForMe = mode === "buyForMe";
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-end bg-slate-950/50 backdrop-blur-sm sm:items-stretch"
@@ -174,7 +248,7 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName }) => {
       }}
     >
       <form
-        onSubmit={step === 1 ? (event) => { event.preventDefault(); setStep(2); } : handleSubmit}
+        onSubmit={step === 1 ? (event) => { event.preventDefault(); startCheckout("self"); } : handleSubmit}
         role="dialog"
         aria-modal="true"
         aria-labelledby="cart-title"
@@ -195,12 +269,16 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName }) => {
           )}
           <div className="min-w-0 flex-1">
             <h2 id="cart-title" className="text-lg font-bold text-slate-900">
-              {step === 1 ? "Your cart" : "Delivery details"}
+              {step === 1 ? "Your cart" : step === 3 ? "Share your link" : isBuyForMe ? "Buy for me" : "Delivery details"}
             </h2>
             <p className="truncate text-xs text-slate-500">
               {step === 1
                 ? `${itemCount} ${itemCount === 1 ? "item" : "items"}${storeName ? ` from ${storeName}` : ""}`
-                : "Step 2 of 2 · Then pay with Mobile Money"}
+                : step === 3
+                  ? "Send it to whoever is paying for your order"
+                  : isBuyForMe
+                    ? "Where should your order be delivered?"
+                    : "Step 2 of 2 · Then pay with Mobile Money"}
             </p>
           </div>
           <button
@@ -216,12 +294,80 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName }) => {
         {/* Progress */}
         <div className="flex gap-1.5 px-5 pt-3" aria-hidden="true">
           <span className="h-1 flex-1 rounded-full bg-blue-600" />
-          <span className={`h-1 flex-1 rounded-full transition ${step === 2 ? "bg-blue-600" : "bg-slate-200"}`} />
+          <span className={`h-1 flex-1 rounded-full transition ${step >= 2 ? "bg-blue-600" : "bg-slate-200"}`} />
+          {isBuyForMe && <span className={`h-1 flex-1 rounded-full transition ${step === 3 ? "bg-blue-600" : "bg-slate-200"}`} />}
         </div>
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-5 py-4">
-          {step === 1 ? (
+          {step === 3 ? (
+            <div className="flex flex-col items-center py-4 text-center">
+              <span className="grid h-14 w-14 place-items-center rounded-2xl bg-emerald-50 text-emerald-600">
+                <Gift size={26} />
+              </span>
+              <h3 className="mt-4 text-base font-semibold text-slate-900">Your payment link is ready</h3>
+              <p className="mt-1 max-w-xs text-sm text-slate-500">
+                Whoever opens it can pay {formatMoney(total)} with MoMo. Your order is delivered to you at {deliveryTo.trim()}.
+              </p>
+
+              <div className="mt-5 flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1.5 pl-3">
+                <span className="min-w-0 flex-1 truncate text-left text-sm text-slate-600">{shareUrl}</span>
+                <button
+                  type="button"
+                  onClick={copyShareUrl}
+                  className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 hover:bg-slate-50"
+                >
+                  {copied ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
+                  {copied ? "Copied" : "Copy"}
+                </button>
+              </div>
+
+              <div className="mt-3 grid w-full gap-2 sm:grid-cols-2">
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(`${shareText()} ${shareUrl}`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#25D366] text-sm font-semibold text-white transition hover:brightness-95"
+                >
+                  <FaWhatsapp size={18} /> Send on WhatsApp
+                </a>
+                {typeof navigator !== "undefined" && navigator.share ? (
+                  <button
+                    type="button"
+                    onClick={nativeShare}
+                    className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    <Share2 size={16} /> More options
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={copyShareUrl}
+                    className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    <Copy size={16} /> Copy link
+                  </button>
+                )}
+              </div>
+
+              <ul className="mt-6 w-full space-y-2 rounded-xl bg-slate-50 p-4 text-left text-xs leading-5 text-slate-600">
+                <li>• The link works for 7 days. Prices and stock are checked when they pay.</li>
+                <li>• We'll text {phone.trim() || "you"} when the seller confirms your order.</li>
+                <li>• Their money is held safely until you confirm delivery.</li>
+              </ul>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setCart([]);
+                  setOpenCart(false);
+                }}
+                className="mt-6 h-11 w-full cursor-pointer rounded-xl bg-slate-900 text-sm font-semibold text-white hover:bg-slate-800"
+              >
+                Done
+              </button>
+            </div>
+          ) : step === 1 ? (
             cart.length === 0 ? (
               <div className="flex flex-col items-center py-14 text-center">
                 <span className="grid h-16 w-16 place-items-center rounded-2xl bg-slate-100 text-slate-400">
@@ -357,6 +503,24 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName }) => {
                   className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
                 />
               </Field>
+              {isBuyForMe && (
+                <Field
+                  id="checkout-message"
+                  label="Message for the person paying"
+                  optional
+                  hint="Shown to them on the payment page."
+                >
+                  <textarea
+                    id="checkout-message"
+                    rows={2}
+                    maxLength={300}
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    placeholder="e.g. Hi Auntie, please help me pay for this. Thank you!"
+                    className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+                  />
+                </Field>
+              )}
               <label className="flex cursor-pointer items-center gap-2.5 text-sm text-slate-600">
                 <input
                   type="checkbox"
@@ -371,7 +535,7 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName }) => {
         </div>
 
         {/* Summary + action */}
-        {cart.length > 0 && (
+        {cart.length > 0 && step !== 3 && (
           <div className="border-t border-slate-100 bg-slate-50/80 px-5 pb-5 pt-4">
             <dl className="space-y-1.5 text-sm">
               <div className="flex justify-between text-slate-600">
@@ -397,16 +561,30 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName }) => {
             >
               {loading ? (
                 <>
-                  <LoaderCircle size={18} className="animate-spin" /> Taking you to payment…
+                  <LoaderCircle size={18} className="animate-spin" /> {isBuyForMe ? "Creating your link…" : "Taking you to payment…"}
                 </>
               ) : step === 1 ? (
                 <>
                   Checkout <ArrowRight size={18} />
                 </>
+              ) : isBuyForMe ? (
+                <>
+                  <Gift size={18} /> Create payment link
+                </>
               ) : (
                 <>Pay {formatMoney(total)} with MoMo</>
               )}
             </button>
+
+            {step === 1 && (
+              <button
+                type="button"
+                onClick={() => startCheckout("buyForMe")}
+                className="mt-2 inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+              >
+                <Gift size={17} /> Buy for me: ask someone to pay
+              </button>
+            )}
 
             <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-slate-500">
               <ShieldCheck size={14} className="shrink-0 text-emerald-600" />

@@ -99,62 +99,44 @@ function VerifyAccount({ phone, onVerified }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-blue-500 p-3 sm:p-4 md:p-6 overflow-y-auto">
-      <div className="bg-white rounded-xl sm:rounded-2xl shadow-2xl w-full max-w-sm sm:max-w-md md:max-w-2xl lg:max-w-3xl overflow-hidden flex flex-col md:flex-row my-auto">
-        {/* Lottie — shows on top for mobile, on right for md+ */}
-        <div className="order-first md:order-last flex items-center justify-center bg-slate-50 p-4 md:p-6 md:flex-1">
-          <div className="w-28 h-28 sm:w-36 sm:h-36 md:w-full md:max-w-[300px] lg:max-w-[300px] md:aspect-square">
-            <DotLottieReact
-              src="https://lottie.host/3a489ca6-f5c9-4cbe-b00c-4c505c2aa092/yrWhWIBozY.lottie"
-              loop
-              autoplay
-            />
-          </div>
-        </div>
-
-        {/* OTP section */}
-        <div className="flex flex-col justify-center gap-4 sm:gap-5 md:gap-6 p-5 sm:p-6 md:p-8 lg:p-10 md:flex-1">
-          <div className="space-y-1.5 sm:space-y-2 text-center md:text-left">
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-semibold text-gray-900">
-              Let's verify You
-            </h1>
-            <p className="text-xs sm:text-sm text-gray-500">
-              Enter the 6-digit code sent to your sms
-            </p>
-          </div>
-
-          <div className="flex justify-center md:justify-start">
-            <OtpInput length={6} onChangeOTP={onChangeOtp} />
-          </div>
-
-          <button
-            onClick={verifyOtp}
-            type="button"
-            className="w-full md:w-auto cursor-pointer bg-blue-500 hover:bg-blue-400  text-white text-sm sm:text-base font-medium py-2.5 sm:py-3 px-6 rounded-lg transition-colors"
-          >
-            {loading ? (
-              <div className="flex gap-4 justify-center">
-                <h1>Verifying</h1>
-                <span className="h-4 w-4 rounded-full p-3 border-b-2 animate-spin"></span>
-              </div>
-            ) : (
-              "Verify"
-            )}
-          </button>
-
-          <p className="text-[11px] sm:text-xs text-gray-400 text-center md:text-left">
-            Didn't receive a code?{" "}
-            <button
-              type="button"
-              onClick={handleResendOtp}
-              disabled={sending}
-              className="text-blue-500 cursor-pointer font-medium hover:underline"
-            >
-              {sending ? "Sending..." : "Resend"}
-            </button>
-          </p>
-        </div>
+    <div className="flex flex-col items-center text-center">
+      <div className="h-24 w-24">
+        <DotLottieReact
+          src="https://lottie.host/3a489ca6-f5c9-4cbe-b00c-4c505c2aa092/yrWhWIBozY.lottie"
+          loop
+          autoplay
+        />
       </div>
+      <h2 className="mt-2 text-xl font-bold text-slate-900">Verify your phone number</h2>
+      <p className="mt-1 text-sm text-slate-500">
+        Enter the 6-digit code we sent by SMS{phone ? ` to ${phone}` : ""}.
+      </p>
+
+      <div className="mt-6 flex justify-center">
+        <OtpInput length={6} onChangeOTP={onChangeOtp} />
+      </div>
+
+      <button
+        onClick={verifyOtp}
+        type="button"
+        disabled={loading}
+        className="mt-6 inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:bg-blue-400"
+      >
+        {loading && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />}
+        {loading ? "Verifying" : "Verify"}
+      </button>
+
+      <p className="mt-4 text-xs text-slate-500">
+        Didn't receive a code?{" "}
+        <button
+          type="button"
+          onClick={handleResendOtp}
+          disabled={sending}
+          className="cursor-pointer font-semibold text-blue-600 hover:underline disabled:opacity-60"
+        >
+          {sending ? "Sending..." : "Resend"}
+        </button>
+      </p>
     </div>
   );
 }

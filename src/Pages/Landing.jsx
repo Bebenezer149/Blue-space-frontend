@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import AuthModal from "../Components/AuthModal";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import HeroVideo from "../assets/herovideo.mp4";
 import HowItWorksVideo from "../assets/iPhone-14-PRO-blue-space-gh.vercel.app-41ed262k5-b7_c.webm";
@@ -137,7 +139,8 @@ function SectionHeading({ title, subtitle, light }) {
   );
 }
 
-function Landing() {
+// authMode: "login" | "register" opens the sign in / sign up modal over the page (routes /login, /register).
+function Landing({ authMode }) {
   const [openMenu, setOpenMenu] = useState(false);
   const reduceMotion = useReducedMotion();
 
@@ -177,19 +180,19 @@ function Landing() {
             </nav>
 
             <div className="hidden lg:flex items-center gap-3">
-              <a
-                href="/login"
+              <Link
+                to="/login"
                 className="text-sm font-medium text-gray-700 hover:text-blue-600 transition-colors"
               >
                 Sign In
-              </a>
-              <a
-                href="/register"
+              </Link>
+              <Link
+                to="/register"
                 className="inline-flex items-center gap-1.5 text-sm font-medium text-white bg-blue-600 px-5 py-2.5 rounded-full hover:bg-blue-700 transition-colors"
               >
                 Get Started
                 <HiOutlineArrowRight className="h-4 w-4" />
-              </a>
+              </Link>
             </div>
 
             <button
@@ -224,18 +227,18 @@ function Landing() {
               </a>
             ))}
             <div className="flex gap-2 mt-3 pt-3 border-t border-gray-100">
-              <a
-                href="/login"
+              <Link
+                to="/login"
                 className="flex-1 text-center text-sm font-medium text-gray-700 border border-gray-200 px-4 py-2.5 rounded-full hover:bg-gray-50 transition-colors"
               >
                 Sign In
-              </a>
-              <a
-                href="/register"
+              </Link>
+              <Link
+                to="/register"
                 className="flex-1 text-center text-sm font-medium text-white bg-blue-600 px-4 py-2.5 rounded-full hover:bg-blue-700 transition-colors"
               >
                 Get Started
-              </a>
+              </Link>
             </div>
           </motion.div>
         )}
@@ -607,13 +610,13 @@ function Landing() {
               Space. It only takes a few minutes to get started.
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
-              <a
-                href="/register"
+              <Link
+                to="/register"
                 className="inline-flex items-center justify-center gap-2 bg-white text-blue-700 px-7 py-3.5 rounded-full font-semibold hover:bg-blue-50 transition-colors"
               >
-                Create Free Account
+                Create Free Store
                 <HiOutlineArrowRight className="h-5 w-5" />
-              </a>
+              </Link>
               <a
                 href="#contact"
                 className="inline-flex items-center justify-center gap-2 bg-blue-700 text-white px-7 py-3.5 rounded-full font-semibold hover:bg-blue-800 transition-colors"
@@ -655,8 +658,8 @@ function Landing() {
               <h4 className="text-white font-semibold mb-4">Company</h4>
               <ul className="space-y-2.5 text-sm">
                 <li><a href="#contact" className="hover:text-white transition-colors">Contact</a></li>
-                <li><a href="/login" className="hover:text-white transition-colors">Sign In</a></li>
-                <li><a href="/register" className="hover:text-white transition-colors">Get Started</a></li>
+                <li><Link to="/login" className="hover:text-white transition-colors">Sign In</Link></li>
+                <li><Link to="/register" className="hover:text-white transition-colors">Get Started</Link></li>
               </ul>
             </div>
 
@@ -686,6 +689,7 @@ function Landing() {
           </div>
         </div>
       </footer>
+      {authMode && <AuthModal mode={authMode} />}
     </div>
   );
 }

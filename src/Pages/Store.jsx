@@ -3,11 +3,14 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ArrowUpDown,
   Check,
+  Flag,
+  LifeBuoy,
   Mail,
   PackageOpen,
   Phone,
   Search,
   Share2,
+  ShieldCheck,
   ShoppingBag,
   X,
 } from "lucide-react";
@@ -17,11 +20,13 @@ import ViewProduct from "./ViewProduct";
 import { trackStoreEvent } from "../storeTracking";
 import Cart from "../Components/Cart/Cart";
 import Pagination from "../Components/Pagination";
+import StoreHelpDialog from "../Components/StoreHelpDialog";
+import StoreReviews from "../Components/StoreReviews";
+import { StarRating } from "../Components/Stars";
 import { API_URL } from "../config";
 import { toast } from "../toast";
 import SEO from "../Components/SEO";
 
-const PAGE_SIZE = 12;
 
 const SORT_OPTIONS = [
   { value: "featured", label: "Newest" },
@@ -73,11 +78,14 @@ function Store() {
   const [banner, setBanner] = useState(null);
   const [profileImageFailed, setProfileImageFailed] = useState(false);
   const [businessName, setBusinessName] = useState("");
+  const [rating, setRating] = useState(null);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
   const [inStockOnly, setInStockOnly] = useState(false);
   const [sortBy, setSortBy] = useState("featured");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(12);
+  const [help, setHelp] = useState(null); // { mode: "support" | "report", product? }
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -98,6 +106,7 @@ function Store() {
         setEmail(res.email || store?.email || "");
         setProfilePicture(res.profile_picture || store?.profile_picture || store?.logo || null);
         setBanner(res.banner || store?.banner || store?.banner_image || null);
+        setRating(res.rating || null);
         setProfileImageFailed(false);
       })
       .catch(() => {})
@@ -166,9 +175,9 @@ function Store() {
     return [...filtered].sort(sorters[sortBy]);
   }, [products, search, category, inStockOnly, sortBy]);
 
-  const totalPages = Math.max(1, Math.ceil(visibleProducts.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(visibleProducts.length / pageSize));
   const currentPage = Math.min(page, totalPages);
-  const paginatedProducts = visibleProducts.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const paginatedProducts = visibleProducts.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const hasActiveFilters = search.trim() !== "" || category !== "all" || inStockOnly;
 
   function applyFilter(setter, value) {
@@ -256,6 +265,18 @@ function Store() {
                   <h1 className="truncate text-2xl font-bold tracking-tight text-white sm:text-4xl">
                     {businessName || slug}
                   </h1>
+                  {rating?.count > 0 && (
+                    <a
+                      href="#reviews"
+                      className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-sm font-semibold text-white ring-1 ring-inset ring-white/25 backdrop-blur transition hover:bg-white/25"
+                    >
+                      <StarRating value={rating.average} size={14} />
+                      {rating.average.toFixed(1)}
+                      <span className="font-normal text-white/80">
+                        ({rating.count} {rating.count === 1 ? "review" : "reviews"})
+                      </span>
+                    </a>
+                  )}
                   <p className="mt-1 text-sm text-white/80">
                     {products.length} {products.length === 1 ? "product" : "products"}
                     {availableCount !== products.length && ` · ${availableCount} available`}
@@ -416,13 +437,17 @@ function Store() {
                 />
               ))}
             </div>
-            {totalPages > 1 && (
+            {visibleProducts.length > 0 && (
               <div className="mt-8 overflow-hidden rounded-2xl border border-slate-200 bg-white">
                 <Pagination
                   page={currentPage}
-                  pageSize={PAGE_SIZE}
+                  pageSize={pageSize}
                   totalItems={visibleProducts.length}
                   onPageChange={changePage}
+                  onPageSizeChange={(size) => {
+                    applyFilter(setPageSize, size);
+                    document.getElementById("store-products")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
                 />
               </div>
             )}
@@ -452,6 +477,47 @@ function Store() {
           </div>
         )}
       </main>
+
+      <StoreReviews store={slug} storeName={businessName} />
+
+      {/* Footer: help and safety */}
+      <footer className="border-t border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+          <div className="flex items-start gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-600">
+              <ShieldCheck size={20} />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-slate-900">Shop with confidence</p>
+              <p className="mt-0.5 max-w-md text-sm text-slate-500">
+                Payments go through Blue Space and are only released to the seller after you confirm delivery.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setHelp({ mode: "support" })}
+              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              <LifeBuoy size={16} /> Contact support
+            </button>
+            <button
+              type="button"
+              onClick={() => setHelp({ mode: "report" })}
+              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+            >
+              <Flag size={16} /> Report this store
+            </button>
+          </div>
+        </div>
+        <p className="border-t border-slate-100 py-4 text-center text-xs text-slate-400">
+          Powered by{" "}
+          <a href="/" className="font-semibold text-slate-500 hover:text-blue-600">
+            Blue Space
+          </a>
+        </p>
+      </footer>
 
       {/* Mobile cart bar */}
       {cartUnits > 0 && !openCart && (
@@ -496,6 +562,19 @@ function Store() {
             addToCart(viewProductDetails);
             setOpenViewCard(false);
           }}
+          onReport={() => {
+            setOpenViewCard(false);
+            setHelp({ mode: "report", product: viewProductDetails });
+          }}
+        />
+      )}
+      {help && (
+        <StoreHelpDialog
+          store={slug}
+          storeName={businessName}
+          initialMode={help.mode}
+          product={help.product}
+          onClose={() => setHelp(null)}
         />
       )}
     </div>

@@ -13,6 +13,7 @@ import {
 import Header from "../Components/Header";
 import { apiFetch } from "../api";
 import ShareStoreLinks from "../Components/ShareStoreLinks";
+import { StarRating } from "../Components/Stars";
 
 const PERIODS = [7, 30, 90];
 
@@ -360,6 +361,46 @@ function Insights() {
                 )}
               </section>
             </div>
+
+            <section className="surface-card rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <h2 className="text-lg font-semibold text-gray-900">Customer rating</h2>
+                  <p className="mt-1 text-sm text-gray-500">From verified buyers after delivery, all time.</p>
+                </div>
+                {data.rating?.count > 0 && (
+                  <div className="flex items-center gap-3">
+                    <p className="text-3xl font-bold text-gray-900">{data.rating.average.toFixed(1)}</p>
+                    <div>
+                      <StarRating value={data.rating.average} size={16} />
+                      <p className="mt-0.5 text-xs text-gray-500">
+                        {data.rating.count} {data.rating.count === 1 ? "review" : "reviews"}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+              {data.recent_reviews?.length > 0 ? (
+                <ul className="mt-4 grid gap-3 md:grid-cols-2">
+                  {data.recent_reviews.map((review) => (
+                    <li key={review.id} className="rounded-xl border border-gray-100 bg-gray-50 p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <StarRating value={review.rating} size={14} />
+                        <span className="text-xs text-gray-400">
+                          {new Date(review.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-sm text-gray-700">{review.comment || <span className="italic text-gray-400">No comment</span>}</p>
+                      <p className="mt-1.5 text-xs font-medium text-gray-500">{review.reviewer_name}</p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-4 text-sm text-gray-500">
+                  No ratings yet. Buyers are asked to rate you on their delivery confirmation page.
+                </p>
+              )}
+            </section>
           </div>
         ) : null}
       </main>
