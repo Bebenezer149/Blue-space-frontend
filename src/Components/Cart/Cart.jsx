@@ -241,8 +241,8 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName, storeData }) =
     setLoading(true);
     trackStoreEvent(storeSlug, "checkout_started");
     try {
-      // On success apiFetch sends the shopper on to the Mobile Money payment page.
-      await apiFetch("/buyer/orders", {
+      // MoMo checkout redirects to the payment provider; Payment on Delivery goes to the success page.
+      const result = await apiFetch("/buyer/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -256,6 +256,9 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName, storeData }) =
       });
       setCart([]);
       setOpenCart(false);
+      if (checkoutPaymentMethod === "CASH") {
+        window.location.assign(`/success?order=${encodeURIComponent(result.order.id)}&mode=COD`);
+      }
     } catch (err) {
       toast.error(err.message || "Failed to place order");
       setLoading(false);
@@ -656,7 +659,7 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName, storeData }) =
                       <input type="radio" name="payment-method" checked={checkoutPaymentMethod === "CASH"} onChange={() => setPaymentMethod("CASH")} />
                       <span className="min-w-0">
                         <span className="block text-sm font-semibold text-slate-800">Pay on Delivery</span>
-                        <span className="text-xs text-slate-500">Pay the 2% service fee online; pay the item subtotal directly to the seller at delivery. The seller owes a separate 3% commission.</span>
+                        <span className="text-xs text-slate-500">Pay the item total and 2% service fee directly to the seller at delivery. No online payment is taken; the seller owes a separate 3% commission.</span>
                       </span>
                     </label>
                   )}
@@ -767,12 +770,12 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName, storeData }) =
               </div>
               {!isBuyForMe && checkoutPaymentMethod === "CASH" && (
                 <div className="rounded-lg bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">
-                  MoMo collects only the service fee now. This fee is non-refundable once paid, including if the seller cancels. Pay the full item subtotal directly to the seller at delivery, then share your 6-digit code. COD availability is subject to seller eligibility and commission limits.
+                  Pay the full total, including the 2% buyer service fee, directly to the seller at delivery. No fee is collected online. Share your 6-digit code only after receiving your order and paying.
                 </div>
               )}
               <div className="flex justify-between pt-1.5 text-base font-bold text-slate-900">
-                <dt>{!isBuyForMe && checkoutPaymentMethod === "CASH" ? "Pay now" : "Total"}</dt>
-                <dd>{formatMoney(!isBuyForMe && checkoutPaymentMethod === "CASH" ? serviceFee : total)}</dd>
+                <dt>{!isBuyForMe && checkoutPaymentMethod === "CASH" ? "Due at delivery" : "Total"}</dt>
+                <dd>{formatMoney(total)}</dd>
               </div>
             </dl>
 
@@ -783,7 +786,7 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName, storeData }) =
             >
               {loading ? (
                 <>
-                  <LoaderCircle size={18} className="animate-spin" /> {isBuyForMe ? "Creating your link…" : "Taking you to payment…"}
+                  <LoaderCircle size={18} className="animate-spin" /> {isBuyForMe ? "Creating your link…" : checkoutPaymentMethod === "CASH" ? "Placing your order…" : "Taking you to payment…"}
                 </>
               ) : step === 1 ? (
                 <>
@@ -794,7 +797,7 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName, storeData }) =
                   <Gift size={18} /> Create payment link
                 </>
               ) : (
-                <>Pay {formatMoney(checkoutPaymentMethod === "CASH" ? serviceFee : total)} with MoMo</>
+                checkoutPaymentMethod === "CASH" ? "Place Pay on Delivery order" : `Pay ${formatMoney(total)} with MoMo`
               )}
             </button>
 
@@ -811,7 +814,7 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName, storeData }) =
             <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-slate-500">
               <ShieldCheck size={14} className="shrink-0 text-emerald-600" />
               {checkoutPaymentMethod === "CASH"
-                ? "Pay the seller directly at delivery after checking your order."
+                ? "Pay the full displayed total directly to the seller at delivery."
                 : "Your money is held safely until you confirm delivery."}
             </p>
           </div>

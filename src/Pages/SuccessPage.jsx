@@ -76,7 +76,7 @@ function SuccessPage() {
         await new Promise((resolve) => window.setTimeout(resolve, 2000));
       }
 
-      if (active) setHandoffError("Your MoMo payment is still being confirmed. Refresh this page shortly to view your code.");
+      if (active) setHandoffError("Your Payment on Delivery order is still being confirmed. Refresh this page shortly to view your code.");
     }
 
     loadCode();
@@ -97,8 +97,8 @@ function SuccessPage() {
 
   const displayedSteps = isCod
     ? [
-        { icon: Check, title: "Service fee paid", description: "Your 2% buyer service fee was paid online.", complete: true },
-        { icon: PackageCheck, title: "Pay the seller at delivery", description: "Pay the full item subtotal directly to the seller when the order arrives.", complete: false },
+        { icon: Check, title: "Order placed", description: "No payment was collected online for this Pay on Delivery order.", complete: true },
+        { icon: PackageCheck, title: "Pay the seller at delivery", description: "Pay the displayed total, including the buyer service fee, directly to the seller when the order arrives.", complete: false },
         { icon: ShieldCheck, title: "Confirm the handoff", description: "Give the seller your 6-digit code only after receiving the order and paying them. The code expires after 24 hours.", complete: false },
       ]
     : orderSteps;
@@ -143,7 +143,7 @@ function SuccessPage() {
             </h1>
             <p className="mt-4 max-w-lg text-base leading-7 text-slate-500 sm:text-lg">
               {isCod
-                ? "Thanks for shopping with Blue Space. Your service-fee payment is being confirmed and the seller will prepare your order."
+                ? "Thanks for shopping with Blue Space. The seller will prepare your order. You will pay the displayed total directly to them at delivery."
                 : "Thanks for shopping with Blue Space. The seller has received your order and will get it ready for you."}
             </p>
 
@@ -162,13 +162,16 @@ function SuccessPage() {
                         {copied ? "Copied" : "Copy"}
                       </button>
                     </div>
-                    <p className="mt-3 text-sm leading-6 text-blue-900">
-                      We also sent this code by SMS. Pay GH₵ {Number(handoff.amount_due_at_handoff).toFixed(2)} directly to the seller at handoff. Share this code only after you receive your order and pay. It expires {new Date(handoff.expires_at).toLocaleString()}.
+                    <p className="mt-3 text-sm font-bold text-blue-950">
+                      Amount to pay at delivery: GH₵ {Number(handoff.amount_due_at_handoff).toFixed(2)}
+                    </p>
+                    <p className="mt-2 text-sm leading-6 text-blue-900">
+                      This total includes the buyer service fee. Pay it directly to the seller, then share this code. We also sent the code by SMS. It expires {new Date(handoff.expires_at).toLocaleString()}.
                     </p>
                   </>
                 ) : (
                   <p className={`mt-2 text-sm leading-6 ${handoffError ? "text-amber-900" : "text-blue-900"}`} aria-live="polite">
-                    {handoffError || "Waiting for Moolre to confirm the service-fee payment. Your code will appear here and be sent to your phone."}
+                    {handoffError || "Loading your delivery code and total. Your code will also be sent to your phone."}
                   </p>
                 )}
               </section>

@@ -21,9 +21,9 @@ Blue Space provides listings and storefront tools, in-app quotes, secure checkou
 
 ## 3. Off-platform transactions
 
-All product orders and service bookings initiated or negotiated on Blue Space, including through a seller or provider's Blue Space link, must be paid through the official Blue Space checkout or accepted in-app quote. Sellers and providers must not request direct Mobile Money payments or private bank transfers.
+All product orders and service bookings initiated or negotiated on Blue Space, including through a seller or provider's Blue Space link, must use the payment method shown at official checkout or in an accepted in-app quote. Pay on Delivery item payments are the disclosed exception: buyers pay the seller directly at handoff. Sellers and providers must not request other direct Mobile Money payments or private bank transfers.
 
-Blue Space provides no refunds, mediation, technical assistance, or liability for transactions completed outside the official Blue Space checkout. Blue Space may remove listings, suspend accounts, or permanently ban users for off-platform payment requests, illegal or counterfeit listings, unsafe services, false claims, or harassment, subject to the appeal process.
+Blue Space provides no refunds, mediation, technical assistance, or liability for transactions completed outside the official Blue Space checkout. This does not include Pay on Delivery selected at official checkout: the buyer pays the seller directly at handoff, and Blue Space does not collect or hold that payment. Blue Space may remove listings, suspend accounts, or permanently ban users for other off-platform payment requests, illegal or counterfeit listings, unsafe services, false claims, or harassment, subject to the appeal process.
 
 ## 4. Accounts, identity, and security
 
@@ -44,6 +44,8 @@ Sellers and providers are responsible for lawful sales, applicable taxes, delive
 Sellers and providers keep 97% of the item or service price. Blue Space deducts a 3% seller/provider commission on completed and confirmed sales, excluding separately itemized delivery fees and taxes.
 
 No commission is earned on failed, cancelled, unfulfilled, or fully refunded orders. For partial refunds, the 3% commission is reversed proportionally.
+
+For completed Pay on Delivery orders, the seller owes a separate 3% commission on the item subtotal. The seller's dashboard shows the balance and allows payment through verified MoMo checkout; future MoMo order earnings may also offset it. New Pay on Delivery orders pause when outstanding debt plus commissions reserved for active orders reaches GH₵50.00. The hard exposure cap is GH₵100.00. Pay on Delivery becomes eligible again when exposure falls below GH₵50.00 and the seller still meets eligibility requirements.
 
 Once delivery or completion is confirmed or the 48-hour delivery review window passes without complaint, cleared earnings may be withdrawn from GH₵5.00 and above at any time.
 
@@ -68,7 +70,7 @@ Before payment, Blue Space displays an itemized checkout total:
 - Blue Space Support and Protection Fee; and
 - Moolre payment processing and mobile money network charges.
 
-The Blue Space fee is 2% of the order amount, capped at GH₵5.00. Moolre processing is 1% with a minimum of GH₵0.50 and a maximum of GH₵10.00. Mobile-money network fees are 0.5%–1%, capped at GH₵20.00.
+The Blue Space buyer service fee is 2% of the item subtotal, capped at GH₵5.00. MoMo orders collect it online as part of checkout. For Payment on Delivery, it is included in the total the buyer pays directly to the seller at handoff; Blue Space does not collect or hold that payment. Moolre processing is 1% with a minimum of GH₵0.50 and a maximum of GH₵10.00. Mobile-money network fees are 0.5%–1%, capped at GH₵20.00.
 
 Custom price, quantity, substitution, service scope, or delivery-time changes require a formal Revised Quote in the app. A buyer must tap Accept before payment. Informal chat promises or verbal agreements not reflected in an accepted quote are not binding.
 
@@ -82,9 +84,11 @@ If a seller fails to deliver, sends the wrong item, or leaves a service incomple
 
 “Delivery-Confirmed Settlement” does not mean a bank escrow account or trust. Moolre operates a licensed payment service and merchant settlement wallet under applicable Ghanaian payment rules.
 
+Payment on Delivery orders are not settled through this MoMo flow. The buyer pays the displayed total (item subtotal plus the buyer service fee) directly to the seller at handoff, then shares the six-digit code so the seller can confirm delivery.
+
 ## 10. Refunds and cancellations
 
-Buyers receive a full refund or penalty-free cancellation when they cancel before dispatch or service start, a seller fails to deliver within the agreed window, a seller or provider cancels, or an item or service is damaged, defective, fake, not as described, incomplete, or materially different from the listing or accepted quote.
+Buyers receive a full refund or penalty-free cancellation when they cancel before dispatch or service start, a seller fails to deliver within the agreed window, a seller or provider cancels, or an item or service is damaged, defective, fake, not as described, incomplete, or materially different from the listing or accepted quote. Pay on Delivery payments are made directly to the seller and are not collected or refunded by Blue Space; buyers should resolve any amount paid at handoff through the order support and dispute process.
 
 Standard goods have statutory cooling-off rights of up to 14 days after receipt. Standard services have statutory cooling-off rights of up to seven days after booking, before performance begins, subject to the conditions and exceptions under applicable law.
 

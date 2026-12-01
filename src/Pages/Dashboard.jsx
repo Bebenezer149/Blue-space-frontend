@@ -202,6 +202,10 @@ function Dashboard() {
         orders,
         (order) => String(order.status).toUpperCase() === "DELIVERED" ? 1 : 0,
     );
+    const codDebt = Math.abs(Number(statistics.cod_debt_balance) || 0);
+    const codDebtThreshold = Number(statistics.cod_debt_threshold) || 50;
+    const codDebtCap = Number(statistics.cod_debt_cap) || 100;
+    const codExposure = Number(statistics.cod_commission_exposure) || codDebt;
 
     return (
         <div className="min-h-screen bg-gray-100">
@@ -278,29 +282,48 @@ function Dashboard() {
                     ))}
                 </div>
 
-                <section className="mt-6 flex flex-col gap-4 rounded-2xl border border-amber-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6">
-                    <div>
-                        <h2 className="text-lg font-semibold text-gray-900">Pay on Delivery commission debt</h2>
-                        <p className="mt-1 text-sm text-gray-600">
-                            Outstanding: GH₵ {Math.abs(Number(statistics.cod_debt_balance) || 0).toFixed(2)}
-                            {Number(statistics.cod_reserved_commission) > 0
-                                ? ` · Reserved for active COD orders: GH₵ ${Number(statistics.cod_reserved_commission).toFixed(2)}`
-                                : ""}
-                        </p>
-                        <p className="mt-1 text-xs text-gray-500">
-                            Completed COD orders add a separate 3% commission debt. COD is {statistics.cod_enabled ? "available when the buyer and order are eligible" : "currently unavailable"} and pauses at GH₵15 of debt plus active reservations.
-                            Pay with MoMo or let future MoMo order earnings offset the balance.
+                <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                        <div>
+                            <h2 className="text-lg font-semibold text-gray-900">Pay on Delivery commission owed</h2>
+                            <p className="mt-1 text-sm text-gray-600">Your outstanding commission balance</p>
+                        </div>
+                        <p className="text-3xl font-extrabold tracking-tight text-gray-950">
+                            GH₵ {codDebt.toFixed(2)}
                         </p>
                     </div>
-                    <button
-                        type="button"
-                        onClick={payCodDebt}
-                        disabled={payingDebt || Number(statistics.cod_debt_balance) >= 0}
-                        className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-amber-600 px-5 text-sm font-semibold text-white transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:bg-gray-300"
-                    >
-                        {payingDebt ? "Starting payment…" : "Pay debt with MoMo"}
-                    </button>
+                    {Number(statistics.cod_reserved_commission) > 0 && (
+                        <p className="mt-3 text-sm text-gray-500">
+                            Reserved for active Pay on Delivery orders: GH₵ {Number(statistics.cod_reserved_commission).toFixed(2)}
+                        </p>
+                    )}
+                    <p className="mt-3 text-sm leading-6 text-gray-600">
+                        A 3% commission is owed on each completed Payment on Delivery order. New orders pause at GH₵ {codDebtThreshold.toFixed(2)} in debt plus active reservations; the hard exposure cap is GH₵ {codDebtCap.toFixed(2)}.
+                    </p>
                 </section>
+
+                {codExposure >= codDebtThreshold && (
+                    <aside className="mt-3 flex flex-col gap-4 rounded-2xl border border-amber-300 bg-amber-50 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6" role="status">
+                        <div>
+                            <h3 className="text-base font-bold text-amber-950">
+                                {codDebt > 0 ? "Pay your commission balance to restore Pay on Delivery" : "Pay on Delivery is paused"}
+                            </h3>
+                            <p className="mt-1 text-sm leading-6 text-amber-900">
+                                Completed Pay on Delivery orders add a 3% commission to support the marketplace and payment services. Pay outstanding commission securely with MoMo, or future MoMo order earnings will be applied to it. New Payment on Delivery orders pause when debt plus active reservations reaches GH₵ {codDebtThreshold.toFixed(2)}.
+                            </p>
+                        </div>
+                        {codDebt > 0 && (
+                            <button
+                                type="button"
+                                onClick={payCodDebt}
+                                disabled={payingDebt}
+                                className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-amber-700 px-5 text-sm font-semibold text-white transition hover:bg-amber-800 disabled:cursor-not-allowed disabled:bg-gray-400"
+                            >
+                                {payingDebt ? "Starting payment…" : "Pay debt with MoMo"}
+                            </button>
+                        )}
+                    </aside>
+                )}
 
                 <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
                     <WeeklyTrendChart

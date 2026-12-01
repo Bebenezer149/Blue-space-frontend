@@ -259,10 +259,10 @@ function ViewOrder({ setIsOpen, orderDetails }) {
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 sm:col-span-2">
               <p className="text-sm font-semibold text-amber-900">Pay on Delivery</p>
               <p className="mt-1 text-sm leading-6 text-amber-800">
-                Buyer pays the item subtotal directly to you at handoff. Blue Space collected the buyer's 2% service fee online; your separate 3% commission is recorded as COD debt after code verification.
+                Buyer pays the displayed total, including the 2% buyer service fee, directly to you at handoff. Your separate 3% commission is recorded as Pay on Delivery debt after code verification.
               </p>
               <p className="mt-2 text-sm font-semibold text-amber-900">
-                Item amount to collect: GH₵ {order.cod_amount_due_at_handoff || order.subtotal_amount || "0.00"}
+                Amount to collect: GH₵ {order.cod_amount_due_at_handoff || order.subtotal_amount || "0.00"}
               </p>
             </div>
           )}
