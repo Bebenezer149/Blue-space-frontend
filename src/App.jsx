@@ -4,7 +4,6 @@
 // import heroImg from './assets/hero.png'
 // import './App.css'
 import { Routes, Route, useLocation } from "react-router-dom";
-import Login from "./Pages/Login";
 import ForgotPassword from "./Pages/ForgotPassword";
 import ResetPassword from "./Pages/ResetPassword";
 import Profile from "./Pages/Profile";
@@ -13,12 +12,11 @@ import Marketplace from "./Pages/Marketplace";
 import SuccessPage from "./Pages/SuccessPage";
 import Transactions from "./Pages/Transactions";
 import Insights from "./Pages/Insights";
+import BuyForMe from "./Pages/BuyForMe";
 // import Header from "./Components/Header";
 // import Store from "./Pages/Store";
-import SignUp from "./Pages/SignUp";
 import Dashboard from "./Pages/Dashboard";
 import ProductPage from "./Pages/ProductPage";
-import AddProductPage from "./Pages/AddProductsPage";
 import OrderManager from "./Pages/OrderManager";
 import ViewOrder from "./Pages/ViewOrder";
 import OrderConfirmation from "./Pages/OrderConfirmation";
@@ -73,7 +71,8 @@ const routeSEO = {
 function RouteSEO() {
   const { pathname } = useLocation();
 
-  if (pathname.startsWith("/store/")) return null;
+  // These pages set their own metadata.
+  if (pathname.startsWith("/store/") || pathname.startsWith("/buy-for-me/")) return null;
 
   const page = routeSEO[pathname];
   const metadata = page || {
@@ -114,10 +113,10 @@ function App() {
       {/* <Header/> */}
       <Routes>
         <Route path="/" element={<Landing />} />
-        <Route path="/login" element={<Login />} />
+        <Route path="/login" element={<Landing authMode="login" />} />
         <Route path="/marketplace" element={<Marketplace />} />
 
-        <Route path="/register" element={<SignUp />} />
+        <Route path="/register" element={<Landing authMode="register" />} />
         <Route
           path="/dashboard"
           element={
@@ -138,7 +137,7 @@ function App() {
           path="/add-products"
           element={
             <ProtectedRoute>
-              <AddProductPage />
+              <ProductPage addOpen />
             </ProtectedRoute>
           }
         />
@@ -175,6 +174,7 @@ function App() {
           }
         />
         <Route path="/store/:slug" element={<Store />} />
+        <Route path="/buy-for-me/:token" element={<BuyForMe />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/terms" element={<TermsAndConditions />} />

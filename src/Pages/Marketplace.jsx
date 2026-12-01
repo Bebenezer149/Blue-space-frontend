@@ -222,7 +222,7 @@ function Marketplace() {
               {/* Action Buttons */}
               <div className="flex items-center gap-2 sm:gap-4">
                 <button className="hidden sm:block cursor-pointer text-blue-500 font-semibold text-sm whitespace-nowrap hover:text-blue-700 transition-colors">
-                  <Link to={"/Login"}>Sell on Blue Space</Link>
+                  <Link to="/register">Sell on Blue Space</Link>
                 </button>
 
                 <button className="text-gray-600 hover:text-gray-800 transition-colors p-1">

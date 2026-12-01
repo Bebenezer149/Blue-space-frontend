@@ -10,10 +10,13 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { toast } from "../toast";
 import { API_URL } from "../config";
+import RateSellerCard from "../Components/RateSellerCard";
 
 function OrderConfirmation() {
   const { token } = useParams();
   const [order, setOrder] = useState(null);
+  const [existingReview, setExistingReview] = useState(null);
+  const [store, setStore] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isConfirming, setIsConfirming] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -53,6 +56,8 @@ function OrderConfirmation() {
         }
 
         setOrder(orderData);
+        setExistingReview(result?.review || null);
+        setStore(result?.store || null);
       } catch (error) {
         if (error.name !== "AbortError") {
           setLoadError(error.message || "Unable to load order details.");
@@ -261,6 +266,10 @@ function OrderConfirmation() {
             </div>
           </div>
         </section>
+
+        {order?.status === "DELIVERED" && (
+          <RateSellerCard token={token} store={store} existingReview={existingReview} />
+        )}
       </div>
     </main>
   );
