@@ -781,7 +781,7 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName, storeData }) =
 
             <button
               type="submit"
-              disabled={loading || (!isBuyForMe && !buyerAuthenticated)}
+              disabled={loading || (step !== 1 && !isBuyForMe && !buyerAuthenticated)}
               className="mt-4 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700 disabled:cursor-wait disabled:bg-blue-400"
             >
               {loading ? (
@@ -790,7 +790,7 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName, storeData }) =
                 </>
               ) : step === 1 ? (
                 <>
-                  Checkout <ArrowRight size={18} />
+                  Continue to checkout <ArrowRight size={18} />
                 </>
               ) : isBuyForMe ? (
                 <>
