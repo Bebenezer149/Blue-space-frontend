@@ -174,6 +174,7 @@ const storeSlug = (name) =>
  */
 function SignUpForm({ onNeedsVerification, switchTo, step, setStep }) {
   const [form, setForm] = useState({
+    role: "SELLER",
     business_name: "",
     first_name: "",
     last_name: "",
