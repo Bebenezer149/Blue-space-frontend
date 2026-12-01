@@ -8,6 +8,7 @@ const Cart = ({ setOpenCart, cart, setCart }) => {
   const [phone, setPhone] = useState("");
   const [deliveryTo, setDeliveryTo] = useState("");
   const [notes, setNotes] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("PAY_NOW");
   const [loading, setLoading] = useState(false);
   const [isTransitioning, setIsTransitioning] = useState(false);
 
@@ -27,11 +28,7 @@ const Cart = ({ setOpenCart, cart, setCart }) => {
       product_id: item.id,
       quantity: item.quantity,
     }));
-    if (
-      !customer.trim() ||
-      !phone.trim() ||
-      !deliveryTo.trim()
-    ) {
+    if (!customer.trim() || !phone.trim() || !deliveryTo.trim()) {
       toast.error("Every field must be filled");
       setLoading(false);
       return;
@@ -41,6 +38,7 @@ const Cart = ({ setOpenCart, cart, setCart }) => {
       phone_number: phone,
       delivery_to: deliveryTo,
       additional_notes: notes,
+      payment_method: paymentMethod,
       items,
     };
     try {
@@ -52,7 +50,6 @@ const Cart = ({ setOpenCart, cart, setCart }) => {
 
       setOpenCart(false);
       setCart([]);
-
     } catch (err) {
       toast.error(err.message || "Failed to place order");
     } finally {
@@ -128,9 +125,7 @@ const Cart = ({ setOpenCart, cart, setCart }) => {
   };
 
   const subtotal = calculateSubtotal();
-  const serviceFee = (
-    Math.min(parseFloat(subtotal) * 0.02, 5)
-  ).toFixed(2);
+  const serviceFee = Math.min(parseFloat(subtotal) * 0.02, 5).toFixed(2);
   const total = (parseFloat(subtotal) + parseFloat(serviceFee)).toFixed(2);
 
   return (
@@ -371,6 +366,44 @@ const Cart = ({ setOpenCart, cart, setCart }) => {
                     required
                   />
                 </div>
+
+                <fieldset className="animate-slideInUp">
+                  <legend className="mb-2 block text-sm font-medium text-gray-700">
+                    Payment method
+                  </legend>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {[
+                      { value: "MOMO", label: "Pay Now" },
+                      {
+                        value: "CASH",
+                        label: "Pay on Delivery",
+                      },
+                    ].map((option) => (
+                      <label
+                        key={option.value}
+                        className={`flex cursor-pointer items-center gap-3 rounded-lg border p-4 transition ${
+                          paymentMethod === option.value
+                            ? "border-blue-600 bg-blue-50 ring-1 ring-blue-600"
+                            : "border-gray-300 bg-white hover:border-blue-300"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="payment_method"
+                          value={option.value}
+                          checked={paymentMethod === option.value}
+                          onChange={(event) =>
+                            setPaymentMethod(event.target.value)
+                          }
+                          className="h-4 w-4 accent-blue-600"
+                        />
+                        <span className="text-sm font-medium text-gray-800">
+                          {option.label}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
 
                 {/* Additional Notes */}
                 <div
