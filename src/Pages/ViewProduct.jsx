@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CalendarDays, Check, Package, Pencil, ShoppingCart, Tag, X } from "lucide-react";
+import { CalendarDays, Check, Flag, Package, Pencil, ShoppingCart, Tag, X } from "lucide-react";
 
 function getVariantImages(productDetails) {
   if (Array.isArray(productDetails.product_image)) {
@@ -48,7 +48,7 @@ const formatPrice = (price) =>
  * Pass `onEdit` (seller) or `onAddToCart` (shopper) to show the matching footer action.
  * Shoppers whose cart already holds the product (`cartQuantity`) get a "View cart" action.
  */
-function ViewProduct({ productDetails, setViewOpen, onEdit, onAddToCart, cartQuantity = 0, onViewCart }) {
+function ViewProduct({ productDetails, setViewOpen, onEdit, onAddToCart, cartQuantity = 0, onViewCart, onReport }) {
   const variantImages = getVariantImages(productDetails);
   const images = [productDetails.img, ...variantImages].filter(Boolean);
   const [selectedImage, setSelectedImage] = useState(productDetails.img);
@@ -165,6 +165,15 @@ function ViewProduct({ productDetails, setViewOpen, onEdit, onAddToCart, cartQua
               <p className="mt-2 whitespace-pre-line text-sm leading-6 text-gray-600">
                 {productDetails.description || "No description provided."}
               </p>
+              {onReport && (
+                <button
+                  type="button"
+                  onClick={onReport}
+                  className="mt-3 inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-400 transition hover:text-red-600"
+                >
+                  <Flag size={12} /> Report this product
+                </button>
+              )}
             </div>
 
             {(onEdit || onAddToCart) && (

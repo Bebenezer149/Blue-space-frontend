@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import Header from "../Components/Header";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowUpDown,
   Eye,
@@ -18,6 +18,7 @@ import { API_URL } from "../config";
 import ViewProduct from "./ViewProduct";
 import DeletePrompt from "../Components/Prompts/DeletePrompt";
 import EditProduct from "./EditProduct";
+import AddProductModal from "../Components/AddProductModal";
 import Pagination from "../Components/Pagination";
 import ViewToggle from "../Components/ViewToggle";
 import { useSavedView } from "../hooks/useSavedView";
@@ -78,7 +79,9 @@ function ActionButton({ label, onClick, icon: Icon, tone }) {
   );
 }
 
-function ProductPage() {
+// addOpen: the Add product modal is open (route /add-products).
+function ProductPage({ addOpen = false }) {
+  const navigate = useNavigate();
   const [products, setProducts] = useState([]);
   const [searchText, setSearchText] = useState("");
   const [stockFilter, setStockFilter] = useState("all");
@@ -582,6 +585,10 @@ function ProductPage() {
           productDetails={productDetails}
           onProductRefresh={fetchProducts}
         />
+      )}
+
+      {addOpen && (
+        <AddProductModal onClose={() => navigate("/products")} onCreated={fetchProducts} />
       )}
 
       {deleteOpen && (
