@@ -21,7 +21,8 @@ export async function apiFetch(path, options = {}) {
     throw new Error(message);
   }
   const authorizationUrl =
-    data?.payment_data?.original?.moolre_response?.data?.authorization_url;
+    data?.payment_data?.original?.moolre_response?.data?.authorization_url ||
+    data?.moolre_response?.data?.authorization_url;
   if (typeof authorizationUrl === "string" && authorizationUrl) {
     window.location.assign(authorizationUrl);
   }

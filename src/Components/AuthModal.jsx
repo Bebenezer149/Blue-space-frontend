@@ -7,6 +7,7 @@ import VerifyAccount from "../Pages/VerifyAccount";
 
 function storeSession(token, user) {
   localStorage.setItem("token", token);
+  localStorage.setItem("role", user.role || "SELLER");
   localStorage.setItem("first_name", user.first_name || "");
   localStorage.setItem("slug", user.link || "");
   localStorage.setItem("business", user.business_name || "");

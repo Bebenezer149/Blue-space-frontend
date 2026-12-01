@@ -5,7 +5,9 @@ import {
   ShoppingBag,
   ShieldCheck,
 } from "lucide-react";
-import { Link, useLocation } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { API_URL } from "../config";
 
 const orderSteps = [
   {
@@ -31,9 +33,75 @@ const orderSteps = [
 
 function SuccessPage() {
   const { state } = useLocation();
+  const [searchParams] = useSearchParams();
+  const orderId = searchParams.get("order");
+  const isCod = searchParams.get("mode") === "COD" && Boolean(orderId);
+  const [handoff, setHandoff] = useState(null);
+  const [handoffError, setHandoffError] = useState("");
+  const [copied, setCopied] = useState(false);
   const storefrontPath = state?.storeSlug
     ? `/store/${encodeURIComponent(state.storeSlug)}`
     : "/marketplace";
+
+  useEffect(() => {
+    if (!isCod) return undefined;
+    let active = true;
+    const token = localStorage.getItem("token");
+
+    async function loadCode() {
+      if (!token) {
+        setHandoffError("Sign in to your buyer account to view your delivery code.");
+        return;
+      }
+
+      for (let attempt = 0; attempt < 15 && active; attempt += 1) {
+        try {
+          const response = await fetch(`${API_URL}/buyer/orders/${encodeURIComponent(orderId)}/handoff-code`, {
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+          });
+          const result = await response.json().catch(() => null);
+          if (response.ok) {
+            if (active) setHandoff(result);
+            return;
+          }
+          if (response.status !== 202) {
+            if (active) setHandoffError(result?.message || "The delivery code is unavailable.");
+            return;
+          }
+        } catch {
+          if (active) setHandoffError("Could not check your payment status. Refresh this page to try again.");
+          return;
+        }
+
+        await new Promise((resolve) => window.setTimeout(resolve, 2000));
+      }
+
+      if (active) setHandoffError("Your MoMo payment is still being confirmed. Refresh this page shortly to view your code.");
+    }
+
+    loadCode();
+    return () => {
+      active = false;
+    };
+  }, [isCod, orderId]);
+
+  async function copyCode() {
+    try {
+      await navigator.clipboard.writeText(handoff.code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setHandoffError("Could not copy the code. You can still read it to the seller.");
+    }
+  }
+
+  const displayedSteps = isCod
+    ? [
+        { icon: Check, title: "Service fee paid", description: "Your 2% buyer service fee was paid online.", complete: true },
+        { icon: PackageCheck, title: "Pay the seller at delivery", description: "Pay the full item subtotal directly to the seller when the order arrives.", complete: false },
+        { icon: ShieldCheck, title: "Confirm the handoff", description: "Give the seller your 6-digit code only after receiving the order and paying them. The code expires after 24 hours.", complete: false },
+      ]
+    : orderSteps;
 
   return (
     <main className="relative isolate flex min-h-screen flex-col overflow-hidden bg-slate-50 text-slate-900">
@@ -74,9 +142,37 @@ function SuccessPage() {
               <span className="mt-1 block text-blue-600">Your order is in!</span>
             </h1>
             <p className="mt-4 max-w-lg text-base leading-7 text-slate-500 sm:text-lg">
-              Thanks for shopping with Blue Space. The seller has received your
-              order and will get it ready for you.
+              {isCod
+                ? "Thanks for shopping with Blue Space. Your service-fee payment is being confirmed and the seller will prepare your order."
+                : "Thanks for shopping with Blue Space. The seller has received your order and will get it ready for you."}
             </p>
+
+            {isCod && (
+              <section className="mt-6 rounded-2xl border border-blue-200 bg-blue-50 p-5 sm:p-6">
+                <h2 className="text-sm font-bold text-blue-950">Your Pay on Delivery code</h2>
+                {handoff ? (
+                  <>
+                    <div className="mt-3 flex items-center justify-between gap-3">
+                      <p className="text-4xl font-extrabold tracking-[0.3em] text-blue-700" aria-label="Your six digit handoff code">{handoff.code}</p>
+                      <button
+                        type="button"
+                        onClick={copyCode}
+                        className="rounded-lg border border-blue-200 bg-white px-3 py-2 text-sm font-semibold text-blue-700"
+                      >
+                        {copied ? "Copied" : "Copy"}
+                      </button>
+                    </div>
+                    <p className="mt-3 text-sm leading-6 text-blue-900">
+                      We also sent this code by SMS. Pay GH₵ {Number(handoff.amount_due_at_handoff).toFixed(2)} directly to the seller at handoff. Share this code only after you receive your order and pay. It expires {new Date(handoff.expires_at).toLocaleString()}.
+                    </p>
+                  </>
+                ) : (
+                  <p className={`mt-2 text-sm leading-6 ${handoffError ? "text-amber-900" : "text-blue-900"}`} aria-live="polite">
+                    {handoffError || "Waiting for Moolre to confirm the service-fee payment. Your code will appear here and be sent to your phone."}
+                  </p>
+                )}
+              </section>
+            )}
 
             <div className="relative mt-7 flex flex-col items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-blue-600 via-blue-500 to-sky-400 px-5 py-5 text-center sm:flex-row sm:gap-5 sm:px-8 sm:text-left">
               <div
@@ -143,7 +239,7 @@ function SuccessPage() {
               </div>
 
               <ol className="space-y-4">
-                {orderSteps.map(({ icon: Icon, title, description, complete }, index) => (
+                {displayedSteps.map(({ icon: Icon, title, description, complete }, index) => (
                   <li key={title} className="flex gap-3.5">
                     <div className="flex flex-col items-center">
                       <span
@@ -155,7 +251,7 @@ function SuccessPage() {
                       >
                         <Icon size={16} />
                       </span>
-                      {index < orderSteps.length - 1 && (
+                      {index < displayedSteps.length - 1 && (
                         <span className="mt-1 h-5 w-px bg-slate-200" />
                       )}
                     </div>

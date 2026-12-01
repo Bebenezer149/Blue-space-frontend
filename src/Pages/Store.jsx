@@ -99,7 +99,10 @@ function Store() {
       .then((res) => res.json())
       .then((res) => {
         setProducts(res.products || []);
-        const store = res.store || null;
+        const store = {
+          ...(res.store || {}),
+          cod_available: Boolean(res.cod_available),
+        };
         setStoreData(store);
         setBusinessName(res.business_name || store?.business_name || "");
         setPhone(res.phone_number || store?.phone_number || "");

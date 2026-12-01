@@ -64,7 +64,7 @@ const inputClass = (hasError) =>
     hasError ? "border-red-300 focus:border-red-400 focus:ring-red-100" : "border-slate-200 focus:border-blue-400 focus:ring-blue-100"
   }`;
 
-const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName }) => {
+const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName, storeData }) => {
   const [savedDetails] = useState(loadSavedDetails);
   const [step, setStep] = useState(1); // 1: items, 2: delivery details, 3: Buy for me link
   const [mode, setMode] = useState("self"); // "self" pays now, "buyForMe" shares a link for someone else to pay
@@ -78,6 +78,73 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName }) => {
   const [rememberDetails, setRememberDetails] = useState(true);
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState("MOMO");
+  const [buyerAuthenticated, setBuyerAuthenticated] = useState(localStorage.getItem("role") === "BUYER");
+  const [authMode, setAuthMode] = useState("login");
+  const [authForm, setAuthForm] = useState({ name: "", phone: "", password: "", passwordConfirmation: "" });
+  const [authError, setAuthError] = useState("");
+  const [authLoading, setAuthLoading] = useState(false);
+
+  function normalizePhone(value) {
+    const digits = value.replace(/[\s\-+()]/g, "");
+    return digits.startsWith("0") ? `233${digits.slice(1)}` : digits;
+  }
+
+  async function authenticateBuyer() {
+    if (authLoading) return;
+    setAuthLoading(true);
+    setAuthError("");
+
+    const phoneNumber = normalizePhone(authForm.phone.trim());
+    const registering = authMode === "register";
+    const nameParts = authForm.name.trim().split(/\s+/).filter(Boolean);
+
+    if (!/^233\d{9}$/.test(phoneNumber)) {
+      setAuthError("Enter a valid Ghana phone number.");
+      setAuthLoading(false);
+      return;
+    }
+    if (registering && (nameParts.length < 2 || authForm.password !== authForm.passwordConfirmation)) {
+      setAuthError(nameParts.length < 2 ? "Enter your first and last name." : "Your passwords do not match.");
+      setAuthLoading(false);
+      return;
+    }
+
+    try {
+      const response = await fetch(`${API_URL}${registering ? "/buyer/register" : "/buyer/login"}`, {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify(registering
+          ? {
+              first_name: nameParts[0],
+              last_name: nameParts.slice(1).join(" "),
+              phone_number: phoneNumber,
+              password: authForm.password,
+              password_confirmation: authForm.passwordConfirmation,
+            }
+          : { phone_number: phoneNumber, password: authForm.password }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        const validationMessage = result?.errors && Object.values(result.errors).flat()[0];
+        throw new Error(validationMessage || result?.message || "Unable to sign in.");
+      }
+
+      localStorage.setItem("token", result.token);
+      localStorage.setItem("role", "BUYER");
+      localStorage.setItem("first_name", result.user.first_name || "");
+      localStorage.setItem("slug", "");
+      localStorage.setItem("business", "");
+      setBuyerAuthenticated(true);
+      setCustomer([result.user.first_name, result.user.last_name].filter(Boolean).join(" "));
+      setPhone(result.user.phone_number || phoneNumber);
+      toast.success(registering ? "Buyer account created." : "Signed in successfully.");
+    } catch (error) {
+      setAuthError(error.message || "Unable to sign in.");
+    } finally {
+      setAuthLoading(false);
+    }
+  }
 
   const close = () => {
     if (!loading) setOpenCart(false);
@@ -95,6 +162,29 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName }) => {
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [loading, setOpenCart]);
+
+  useEffect(() => {
+    if (!localStorage.getItem("token")) return;
+    let active = true;
+    apiFetch("/user")
+      .then(({ user }) => {
+        if (!active) return;
+        const isBuyer = user?.role === "BUYER";
+        setBuyerAuthenticated(isBuyer);
+        localStorage.setItem("role", user?.role || "");
+        if (isBuyer) {
+          setCustomer([user.first_name, user.last_name].filter(Boolean).join(" "));
+          setPhone(user.phone_number || "");
+          setAuthForm((current) => ({ ...current, phone: user.phone_number || "" }));
+        }
+      })
+      .catch(() => {
+        if (active) setBuyerAuthenticated(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = cart.reduce((sum, item) => sum + Number(item.price) * item.quantity, 0);
@@ -152,7 +242,7 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName }) => {
     trackStoreEvent(storeSlug, "checkout_started");
     try {
       // On success apiFetch sends the shopper on to the Mobile Money payment page.
-      await apiFetch("/create-order", {
+      await apiFetch("/buyer/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -160,6 +250,7 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName }) => {
           phone_number: phone.trim(),
           delivery_to: deliveryTo.trim(),
           additional_notes: notes.trim(),
+          payment_method: checkoutPaymentMethod,
           items: cart.map((item) => ({ product_id: item.id, quantity: item.quantity })),
         }),
       });
@@ -239,6 +330,8 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName }) => {
   }
 
   const isBuyForMe = mode === "buyForMe";
+  const codAvailable = Boolean(storeData?.cod_available) && subtotal >= 20;
+  const checkoutPaymentMethod = paymentMethod === "CASH" && codAvailable ? "CASH" : "MOMO";
 
   return (
     <div
@@ -447,6 +540,128 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName }) => {
             )
           ) : (
             <div className="space-y-4">
+              {!isBuyForMe && (
+                <section className="rounded-xl border border-blue-100 bg-blue-50/70 p-4">
+                  {buyerAuthenticated ? (
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">Signed in as {customer}</p>
+                        <p className="mt-1 text-xs text-slate-600">Your phone and orders are saved to your buyer account.</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          localStorage.removeItem("token");
+                          localStorage.removeItem("role");
+                          localStorage.removeItem("first_name");
+                          setBuyerAuthenticated(false);
+                          setAuthError("");
+                        }}
+                        className="shrink-0 text-xs font-semibold text-blue-700 hover:underline"
+                      >
+                        Switch account
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">Sign in to checkout</p>
+                        <p className="mt-1 text-xs leading-5 text-slate-600">
+                          Create or sign in to a buyer account with your Ghana phone number and password. This lets you see your order and secure delivery code.
+                        </p>
+                      </div>
+                      <div className="flex gap-2">
+                        {["login", "register"].map((item) => (
+                          <button
+                            key={item}
+                            type="button"
+                            onClick={() => { setAuthMode(item); setAuthError(""); }}
+                            className={`rounded-lg px-3 py-1.5 text-xs font-semibold capitalize ${authMode === item ? "bg-blue-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200"}`}
+                          >
+                            {item === "login" ? "Sign in" : "Create account"}
+                          </button>
+                        ))}
+                      </div>
+                      {authMode === "register" && (
+                        <input
+                          type="text"
+                          autoComplete="name"
+                          value={authForm.name}
+                          onChange={(event) => setAuthForm((current) => ({ ...current, name: event.target.value }))}
+                          placeholder="First and last name"
+                          className={inputClass(false)}
+                          aria-label="Full name"
+                          required
+                        />
+                      )}
+                      <input
+                        type="tel"
+                        autoComplete="tel"
+                        value={authForm.phone}
+                        onChange={(event) => setAuthForm((current) => ({ ...current, phone: event.target.value }))}
+                        placeholder="024 123 4567"
+                        className={inputClass(false)}
+                        aria-label="Buyer phone number"
+                        required
+                      />
+                      <input
+                        type="password"
+                        autoComplete={authMode === "login" ? "current-password" : "new-password"}
+                        value={authForm.password}
+                        onChange={(event) => setAuthForm((current) => ({ ...current, password: event.target.value }))}
+                        placeholder="Password (at least 8 characters)"
+                        className={inputClass(false)}
+                        aria-label="Buyer password"
+                        minLength={8}
+                        required
+                      />
+                      {authMode === "register" && (
+                        <input
+                          type="password"
+                          autoComplete="new-password"
+                          value={authForm.passwordConfirmation}
+                          onChange={(event) => setAuthForm((current) => ({ ...current, passwordConfirmation: event.target.value }))}
+                          placeholder="Confirm password"
+                          className={inputClass(false)}
+                          aria-label="Confirm buyer password"
+                          minLength={8}
+                          required
+                        />
+                      )}
+                      {authError && <p className="text-xs font-medium text-red-700" role="alert">{authError}</p>}
+                      <button
+                        type="button"
+                        onClick={authenticateBuyer}
+                        disabled={authLoading}
+                        className="h-10 w-full rounded-lg bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                      >
+                        {authLoading ? "Please wait…" : authMode === "login" ? "Sign in" : "Create buyer account"}
+                      </button>
+                    </div>
+                  )}
+                </section>
+              )}
+              {!isBuyForMe && buyerAuthenticated && (
+                <section className="space-y-2">
+                  <p className="text-sm font-semibold text-slate-800">Choose how to pay</p>
+                  <label className="flex cursor-pointer gap-3 rounded-xl border border-slate-200 bg-white p-3">
+                    <input type="radio" name="payment-method" checked={checkoutPaymentMethod === "MOMO"} onChange={() => setPaymentMethod("MOMO")} />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold text-slate-800">Mobile Money (MoMo)</span>
+                      <span className="text-xs text-slate-500">Pay the item total and 2% service fee online.</span>
+                    </span>
+                  </label>
+                  {codAvailable && (
+                    <label className="flex cursor-pointer gap-3 rounded-xl border border-slate-200 bg-white p-3">
+                      <input type="radio" name="payment-method" checked={checkoutPaymentMethod === "CASH"} onChange={() => setPaymentMethod("CASH")} />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold text-slate-800">Pay on Delivery</span>
+                        <span className="text-xs text-slate-500">Pay the 2% service fee online; pay the item subtotal directly to the seller at delivery. The seller owes a separate 3% commission.</span>
+                      </span>
+                    </label>
+                  )}
+                </section>
+              )}
               <Field id="checkout-name" label="Full name" error={errors.customer}>
                 <input
                   id="checkout-name"
@@ -454,6 +669,7 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName }) => {
                   autoComplete="name"
                   value={customer}
                   onChange={fieldSetter(setCustomer, "customer")}
+                  readOnly={!isBuyForMe && buyerAuthenticated}
                   placeholder="e.g. Akosua Owusu"
                   aria-invalid={Boolean(errors.customer)}
                   aria-describedby={errors.customer ? "checkout-name-error" : undefined}
@@ -473,6 +689,7 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName }) => {
                   autoComplete="tel"
                   value={phone}
                   onChange={fieldSetter(setPhone, "phone")}
+                  readOnly={!isBuyForMe && buyerAuthenticated}
                   placeholder="024 123 4567"
                   aria-invalid={Boolean(errors.phone)}
                   aria-describedby={errors.phone ? "checkout-phone-error" : undefined}
@@ -544,19 +761,24 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName }) => {
               </div>
               <div className="flex justify-between text-slate-600">
                 <dt className="flex items-center gap-1" title="2% of your subtotal, never more than GH₵ 5.00">
-                  Service fee <Info size={13} className="text-slate-400" />
+                  Buyer service fee (2%) <Info size={13} className="text-slate-400" />
                 </dt>
                 <dd>{formatMoney(serviceFee)}</dd>
               </div>
+              {!isBuyForMe && checkoutPaymentMethod === "CASH" && (
+                <div className="rounded-lg bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">
+                  MoMo collects only the service fee now. This fee is non-refundable once paid, including if the seller cancels. Pay the full item subtotal directly to the seller at delivery, then share your 6-digit code. COD availability is subject to seller eligibility and commission limits.
+                </div>
+              )}
               <div className="flex justify-between pt-1.5 text-base font-bold text-slate-900">
-                <dt>Total</dt>
-                <dd>{formatMoney(total)}</dd>
+                <dt>{!isBuyForMe && checkoutPaymentMethod === "CASH" ? "Pay now" : "Total"}</dt>
+                <dd>{formatMoney(!isBuyForMe && checkoutPaymentMethod === "CASH" ? serviceFee : total)}</dd>
               </div>
             </dl>
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || (!isBuyForMe && !buyerAuthenticated)}
               className="mt-4 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700 disabled:cursor-wait disabled:bg-blue-400"
             >
               {loading ? (
@@ -572,7 +794,7 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName }) => {
                   <Gift size={18} /> Create payment link
                 </>
               ) : (
-                <>Pay {formatMoney(total)} with MoMo</>
+                <>Pay {formatMoney(checkoutPaymentMethod === "CASH" ? serviceFee : total)} with MoMo</>
               )}
             </button>
 
@@ -588,7 +810,9 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName }) => {
 
             <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-slate-500">
               <ShieldCheck size={14} className="shrink-0 text-emerald-600" />
-              Your money is held safely until you confirm delivery.
+              {checkoutPaymentMethod === "CASH"
+                ? "Pay the seller directly at delivery after checking your order."
+                : "Your money is held safely until you confirm delivery."}
             </p>
           </div>
         )}

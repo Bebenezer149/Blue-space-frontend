@@ -12,6 +12,10 @@ function ViewOrder({ setIsOpen, orderDetails }) {
   const [message, setMessage] = useState("");
   const [confirmLoading, setConfirmLoading] = useState(false);
   const [rejectLoading, setRejectLoading] = useState(false);
+  const [showCodeModal, setShowCodeModal] = useState(false);
+  const [handoffCode, setHandoffCode] = useState("");
+  const [handoffError, setHandoffError] = useState("");
+  const [handoffLoading, setHandoffLoading] = useState(false);
 
   const token = localStorage.getItem("token");
 
@@ -38,7 +42,9 @@ function ViewOrder({ setIsOpen, orderDetails }) {
           setItems([]);
         }
       })
-      .catch((error) => {
+      .catch(() => {
+        setError(true);
+        setMessage("Unable to load this order. Please refresh and try again.");
       });
   }, [orderDetails.id, token]);
 
@@ -95,7 +101,7 @@ function ViewOrder({ setIsOpen, orderDetails }) {
           fetchOrderDetails();
         }
       })
-      .catch((err) => {
+      .catch(() => {
         setError(true);
         setMessage("Something went wrong. Please try again.");
       })
@@ -132,13 +138,47 @@ function ViewOrder({ setIsOpen, orderDetails }) {
           fetchOrderDetails();
         }
       })
-      .catch((err) => {
+      .catch(() => {
         setError(true);
         setMessage("Something went wrong. Please try again.");
       })
       .finally(() => {
         setRejectLoading(false);
       });
+  }
+
+  async function verifyCodHandoff(event) {
+    event.preventDefault();
+    if (handoffLoading) return;
+    setHandoffLoading(true);
+    setHandoffError("");
+    try {
+      const response = await fetch(`${API_URL}/orders/${order.id}/cod-handoff`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ code: handoffCode }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        const validationMessage = result?.errors && Object.values(result.errors).flat()[0];
+        throw new Error(validationMessage || result?.message || "Unable to verify the handoff code.");
+      }
+
+      setShowCodeModal(false);
+      setHandoffCode("");
+      setSuccess(true);
+      setMessage(result.message || "Handoff confirmed.");
+      setStatus("DELIVERED");
+      fetchOrderDetails();
+    } catch (requestError) {
+      setHandoffError(requestError.message || "Unable to verify the handoff code.");
+    } finally {
+      setHandoffLoading(false);
+    }
   }
 
   return (
@@ -214,6 +254,18 @@ function ViewOrder({ setIsOpen, orderDetails }) {
               {order.customer_name}
             </p>
           </div>
+
+          {order.payment_method === "CASH" && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 sm:col-span-2">
+              <p className="text-sm font-semibold text-amber-900">Pay on Delivery</p>
+              <p className="mt-1 text-sm leading-6 text-amber-800">
+                Buyer pays the item subtotal directly to you at handoff. Blue Space collected the buyer's 2% service fee online; your separate 3% commission is recorded as COD debt after code verification.
+              </p>
+              <p className="mt-2 text-sm font-semibold text-amber-900">
+                Item amount to collect: GH₵ {order.cod_amount_due_at_handoff || order.subtotal_amount || "0.00"}
+              </p>
+            </div>
+          )}
 
           <div className="bg-gray-50 rounded-lg p-4">
             <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
@@ -362,9 +414,58 @@ function ViewOrder({ setIsOpen, orderDetails }) {
               "Confirm Order"
             )}
           </button>
+          {order.payment_method === "CASH" && status === "CONFIRMED" && (
+            <button
+              type="button"
+              onClick={() => { setShowCodeModal(true); setHandoffError(""); }}
+              className="px-6 py-2 rounded-lg bg-blue-600 text-white font-medium transition-colors hover:bg-blue-700"
+            >
+              Enter buyer's 6-digit code
+            </button>
+          )}
         </div>
         </div>
       </div>
+      {showCodeModal && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4">
+          <form onSubmit={verifyCodHandoff} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <h2 className="text-xl font-bold text-slate-900">Verify delivery code</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              Ask the buyer to provide the code from their account or SMS only after they have received the order and paid you directly.
+            </p>
+            <label htmlFor="cod-handoff-code" className="mt-5 block text-sm font-medium text-slate-700">6-digit buyer code</label>
+            <input
+              id="cod-handoff-code"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
+              maxLength={6}
+              value={handoffCode}
+              onChange={(event) => setHandoffCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+              className="mt-2 h-12 w-full rounded-xl border border-slate-300 px-4 text-center text-2xl font-bold tracking-[0.4em] outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              required
+            />
+            {handoffError && <p className="mt-2 text-sm text-red-700" role="alert">{handoffError}</p>}
+            <div className="mt-5 flex gap-3">
+              <button
+                type="button"
+                onClick={() => setShowCodeModal(false)}
+                className="h-11 flex-1 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={handoffLoading || handoffCode.length !== 6}
+                className="h-11 flex-1 rounded-xl bg-blue-600 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {handoffLoading ? "Verifying…" : "Verify and complete"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

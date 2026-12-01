@@ -49,6 +49,13 @@ function BuyForMe() {
   const [payerName, setPayerName] = useState("");
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState("");
+  const [buyerAuthenticated, setBuyerAuthenticated] = useState(
+    localStorage.getItem("role") === "BUYER" && Boolean(localStorage.getItem("token")),
+  );
+  const [authMode, setAuthMode] = useState("login");
+  const [authForm, setAuthForm] = useState({ name: "", phone: "", password: "", passwordConfirmation: "" });
+  const [authError, setAuthError] = useState("");
+  const [authLoading, setAuthLoading] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -67,7 +74,7 @@ function BuyForMe() {
   }, [token]);
 
   async function pay() {
-    if (paying) return;
+    if (paying || !buyerAuthenticated) return;
     setPaying(true);
     setPayError("");
     try {
@@ -80,6 +87,61 @@ function BuyForMe() {
     } catch (error) {
       setPayError(error.message || "Couldn't start the payment. Please try again.");
       setPaying(false);
+    }
+  }
+
+  async function authenticateBuyer() {
+    if (authLoading) return;
+    setAuthLoading(true);
+    setAuthError("");
+
+    const digits = authForm.phone.replace(/[\s\-+()]/g, "");
+    const phoneNumber = digits.startsWith("0") ? `233${digits.slice(1)}` : digits;
+    const registering = authMode === "register";
+    const nameParts = authForm.name.trim().split(/\s+/).filter(Boolean);
+
+    if (!/^233\d{9}$/.test(phoneNumber)) {
+      setAuthError("Enter a valid Ghana phone number.");
+      setAuthLoading(false);
+      return;
+    }
+    if (registering && (nameParts.length < 2 || authForm.password !== authForm.passwordConfirmation)) {
+      setAuthError(nameParts.length < 2 ? "Enter your first and last name." : "Your passwords do not match.");
+      setAuthLoading(false);
+      return;
+    }
+
+    try {
+      const response = await fetch(`${API_URL}${registering ? "/buyer/register" : "/buyer/login"}`, {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify(registering
+          ? {
+              first_name: nameParts[0],
+              last_name: nameParts.slice(1).join(" "),
+              phone_number: phoneNumber,
+              password: authForm.password,
+              password_confirmation: authForm.passwordConfirmation,
+            }
+          : { phone_number: phoneNumber, password: authForm.password }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        const validationMessage = result?.errors && Object.values(result.errors).flat()[0];
+        throw new Error(validationMessage || result?.message || "Unable to sign in.");
+      }
+
+      localStorage.setItem("token", result.token);
+      localStorage.setItem("role", "BUYER");
+      localStorage.setItem("first_name", result.user.first_name || "");
+      localStorage.setItem("slug", "");
+      localStorage.setItem("business", "");
+      setBuyerAuthenticated(true);
+      setAuthForm((current) => ({ ...current, phone: result.user.phone_number || phoneNumber }));
+    } catch (error) {
+      setAuthError(error.message || "Unable to sign in.");
+    } finally {
+      setAuthLoading(false);
     }
   }
 
@@ -183,6 +245,93 @@ function BuyForMe() {
 
           {cart.all_available ? (
             <>
+              {!buyerAuthenticated ? (
+                <section className="space-y-3 rounded-xl border border-blue-100 bg-blue-50/70 p-4">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">Sign in to pay</p>
+                    <p className="mt-1 text-xs leading-5 text-slate-600">
+                      Use a buyer account with your Ghana phone number and password so the order is saved to your account.
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    {["login", "register"].map((item) => (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => { setAuthMode(item); setAuthError(""); }}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-semibold capitalize ${authMode === item ? "bg-blue-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200"}`}
+                      >
+                        {item === "login" ? "Sign in" : "Create account"}
+                      </button>
+                    ))}
+                  </div>
+                  {authMode === "register" && (
+                    <input
+                      type="text"
+                      autoComplete="name"
+                      value={authForm.name}
+                      onChange={(event) => setAuthForm((current) => ({ ...current, name: event.target.value }))}
+                      placeholder="First and last name"
+                      className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+                      aria-label="Full name"
+                    />
+                  )}
+                  <input
+                    type="tel"
+                    autoComplete="tel"
+                    value={authForm.phone}
+                    onChange={(event) => setAuthForm((current) => ({ ...current, phone: event.target.value }))}
+                    placeholder="024 123 4567"
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+                    aria-label="Buyer phone number"
+                  />
+                  <input
+                    type="password"
+                    autoComplete={authMode === "login" ? "current-password" : "new-password"}
+                    value={authForm.password}
+                    onChange={(event) => setAuthForm((current) => ({ ...current, password: event.target.value }))}
+                    placeholder="Password (at least 8 characters)"
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+                    aria-label="Buyer password"
+                  />
+                  {authMode === "register" && (
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      value={authForm.passwordConfirmation}
+                      onChange={(event) => setAuthForm((current) => ({ ...current, passwordConfirmation: event.target.value }))}
+                      placeholder="Confirm password"
+                      className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+                      aria-label="Confirm buyer password"
+                    />
+                  )}
+                  {authError && <p className="text-xs font-medium text-red-700" role="alert">{authError}</p>}
+                  <button
+                    type="button"
+                    onClick={authenticateBuyer}
+                    disabled={authLoading}
+                    className="h-10 w-full rounded-lg bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                  >
+                    {authLoading ? "Please wait…" : authMode === "login" ? "Sign in" : "Create buyer account"}
+                  </button>
+                </section>
+              ) : (
+                <p className="rounded-xl border border-emerald-100 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">
+                  Signed in to your buyer account.
+                  <button
+                    type="button"
+                    onClick={() => {
+                      localStorage.removeItem("token");
+                      localStorage.removeItem("role");
+                      localStorage.removeItem("first_name");
+                      setBuyerAuthenticated(false);
+                    }}
+                    className="ml-2 font-semibold underline"
+                  >
+                    Switch account
+                  </button>
+                </p>
+              )}
               <div>
                 <label htmlFor="payer-name" className="mb-1.5 flex items-baseline justify-between text-sm font-medium text-slate-700">
                   Your name
@@ -204,7 +353,7 @@ function BuyForMe() {
               <button
                 type="button"
                 onClick={pay}
-                disabled={paying}
+                disabled={paying || !buyerAuthenticated}
                 className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700 disabled:cursor-wait disabled:bg-blue-400"
               >
                 {paying ? (

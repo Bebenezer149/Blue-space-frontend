@@ -7,6 +7,7 @@ import ShareStoreLinks from "../Components/ShareStoreLinks";
 import SalesTable from "../Components/Tables/SalesTable";
 import { API_URL } from "../config";
 import { toast } from "../toast";
+import { apiFetch } from "../api";
 
 const getDateKey = (date) =>
     `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -119,6 +120,7 @@ function Dashboard() {
     const [statistics, setStatistics] = useState({});
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [payingDebt, setPayingDebt] = useState(false);
     const [copied, setCopied] = useState(false);
     const storeUrl = slug ? `${window.location.origin}/store/${encodeURIComponent(slug)}` : "";
     const storePath = slug ? `/store/${encodeURIComponent(slug)}` : "/profile";
@@ -135,6 +137,19 @@ function Dashboard() {
             toast.error("Unable to copy the store link");
         }
     };
+
+    async function payCodDebt() {
+        if (payingDebt) return;
+        setPayingDebt(true);
+        try {
+            const result = await apiFetch("/cod-debt/payment", { method: "POST" });
+            toast.info(result.message || "Continue with the Mobile Money payment.");
+        } catch (error) {
+            toast.error(error.message || "Could not start the commission debt payment.");
+        } finally {
+            setPayingDebt(false);
+        }
+    }
 
     // Fetch once when this protected dashboard mounts.
     useEffect(() => {
@@ -153,7 +168,7 @@ function Dashboard() {
                 setOrders(ordersData.order || []);
                 setLoading(false);
             })
-            .catch((error) => {
+            .catch(() => {
                 setLoading(false);
             });
     }, [token]);
@@ -262,6 +277,30 @@ function Dashboard() {
                         <StatCard key={data.title} data={data} />
                     ))}
                 </div>
+
+                <section className="mt-6 flex flex-col gap-4 rounded-2xl border border-amber-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6">
+                    <div>
+                        <h2 className="text-lg font-semibold text-gray-900">Pay on Delivery commission debt</h2>
+                        <p className="mt-1 text-sm text-gray-600">
+                            Outstanding: GH₵ {Math.abs(Number(statistics.cod_debt_balance) || 0).toFixed(2)}
+                            {Number(statistics.cod_reserved_commission) > 0
+                                ? ` · Reserved for active COD orders: GH₵ ${Number(statistics.cod_reserved_commission).toFixed(2)}`
+                                : ""}
+                        </p>
+                        <p className="mt-1 text-xs text-gray-500">
+                            Completed COD orders add a separate 3% commission debt. COD is {statistics.cod_enabled ? "available when the buyer and order are eligible" : "currently unavailable"} and pauses at GH₵15 of debt plus active reservations.
+                            Pay with MoMo or let future MoMo order earnings offset the balance.
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={payCodDebt}
+                        disabled={payingDebt || Number(statistics.cod_debt_balance) >= 0}
+                        className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-amber-600 px-5 text-sm font-semibold text-white transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:bg-gray-300"
+                    >
+                        {payingDebt ? "Starting payment…" : "Pay debt with MoMo"}
+                    </button>
+                </section>
 
                 <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
                     <WeeklyTrendChart
