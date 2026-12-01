@@ -3,6 +3,7 @@ import Header from "../Components/Header";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import StatCard from "../Components/Cards/StatCard";
+import ShareStoreLinks from "../Components/ShareStoreLinks";
 import SalesTable from "../Components/Tables/SalesTable";
 import { API_URL } from "../config";
 import { toast } from "../toast";
@@ -242,6 +243,14 @@ function Dashboard() {
                             </div>
                             <div className="mt-1 text-xs font-semibold text-gray-500">
                                 <p>Copy the link above for advertisement</p>
+                            </div>
+                            <div className="mt-3">
+                                <p className="text-xs text-gray-500">
+                                    Sharing on social media? Copy a tagged link so{" "}
+                                    <Link to="/insights" className="font-semibold text-blue-600 hover:underline">Insights</Link>{" "}
+                                    can show where your visitors come from.
+                                </p>
+                                <ShareStoreLinks slug={slug} className="mt-2" />
                             </div>
                         </div>
                     )}

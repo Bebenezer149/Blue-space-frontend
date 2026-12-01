@@ -443,12 +443,7 @@ function Marketplace() {
                 key={item.id}
                 className="w-72 shrink-0 snap-start md:w-auto md:shrink"
               >
-                <ProductCard
-                  data={item}
-                  img={item.img}
-                  price={item.price}
-                  title={item.product_name}
-                />
+                <ProductCard product={item} />
               </div>
             ))}
           </div>

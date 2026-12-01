@@ -1,11 +1,62 @@
 import { useParams } from "react-router-dom";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  ArrowUpDown,
+  Check,
+  Mail,
+  PackageOpen,
+  Phone,
+  Search,
+  Share2,
+  ShoppingBag,
+  X,
+} from "lucide-react";
+import { FaWhatsapp } from "react-icons/fa";
 import ProductCard from "../Components/Cards/ProductCard";
 import ViewProduct from "./ViewProduct";
+import { trackStoreEvent } from "../storeTracking";
 import Cart from "../Components/Cart/Cart";
+import Pagination from "../Components/Pagination";
 import { API_URL } from "../config";
 import { toast } from "../toast";
 import SEO from "../Components/SEO";
+
+const PAGE_SIZE = 12;
+
+const SORT_OPTIONS = [
+  { value: "featured", label: "Newest" },
+  { value: "price-asc", label: "Price: low to high" },
+  { value: "price-desc", label: "Price: high to low" },
+  { value: "name-asc", label: "Name: A to Z" },
+];
+
+const formatMoney = (value) =>
+  `GH₵ ${Number(value || 0).toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+const formatCategory = (category) => category.replaceAll("&", " & ");
+
+const isAvailable = (product) => product.status !== "OUT_OF_STOCK" && Number(product.quantity) > 0;
+
+// Ghanaian numbers are stored locally (0XXXXXXXXX); WhatsApp links need the 233 country code.
+function whatsappNumber(phone) {
+  const digits = String(phone || "").replace(/\D/g, "");
+  if (!digits) return null;
+  if (digits.startsWith("0") && digits.length === 10) return `233${digits.slice(1)}`;
+  return digits;
+}
+
+function ContactButton({ href, icon: Icon, label, external }) {
+  return (
+    <a
+      href={href}
+      {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/15 px-3.5 text-sm font-semibold text-white ring-1 ring-inset ring-white/25 backdrop-blur transition hover:bg-white/25"
+    >
+      <Icon size={15} />
+      {label}
+    </a>
+  );
+}
 
 function Store() {
   const { slug } = useParams();
@@ -14,21 +65,19 @@ function Store() {
   const [storeData, setStoreData] = useState(null);
   const [cart, setCart] = useState([]);
   const [openCart, setOpenCart] = useState(false);
-  const [email, setEmail] = useState(" ");
-  const [phone, setPhone] = useState(" ");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [openViewCard, setOpenViewCard] = useState(false);
+  const [viewProductDetails, setViewProductDetails] = useState(null);
   const [profilePicture, setProfilePicture] = useState(null);
   const [banner, setBanner] = useState(null);
   const [profileImageFailed, setProfileImageFailed] = useState(false);
-
-  const [openDropdown, setOpenDropdown] = useState(false);
-  const dropdownRef = useRef(null);
-
   const [businessName, setBusinessName] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("All Products");
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("all");
+  const [inStockOnly, setInStockOnly] = useState(false);
+  const [sortBy, setSortBy] = useState("featured");
   const [page, setPage] = useState(1);
-  const pageSize = 8;
-  const [viewProductDetails, setViewProductDetails] = useState(null);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -55,6 +104,104 @@ function Store() {
       .finally(() => setIsLoading(false));
   }, [slug]);
 
+  useEffect(() => {
+    // Arriving from another page (e.g. the marketplace) should start at the top of the store.
+    window.scrollTo(0, 0);
+    trackStoreEvent(slug, "store_view");
+  }, [slug]);
+
+  function openProductDetails(product) {
+    setViewProductDetails(product);
+    setOpenViewCard(true);
+    trackStoreEvent(slug, "product_view", product?.id);
+  }
+
+  // Adds a product once; after that the shopper changes the quantity from the cart.
+  function addToCart(product) {
+    if (!isAvailable(product)) {
+      toast.warning("This product is out of stock");
+      return;
+    }
+    if (cart.some((item) => item.id === product.id)) {
+      setOpenCart(true);
+      return;
+    }
+
+    trackStoreEvent(slug, "add_to_cart", product.id);
+    setCart((prev) => [
+      ...prev,
+      { ...product, availableQuantity: Math.max(0, Number(product.quantity) || 0), quantity: 1 },
+    ]);
+  }
+
+  const cartQuantities = useMemo(
+    () => Object.fromEntries(cart.map((item) => [item.id, item.quantity])),
+    [cart],
+  );
+  const cartUnits = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const cartSubtotal = cart.reduce((sum, item) => sum + Number(item.price) * item.quantity, 0);
+
+  const categories = useMemo(
+    () => [...new Set(products.map((product) => product.category).filter(Boolean))].sort(),
+    [products],
+  );
+  const availableCount = products.filter(isAvailable).length;
+
+  const visibleProducts = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const filtered = products.filter((product) => {
+      if (category !== "all" && product.category !== category) return false;
+      if (inStockOnly && !isAvailable(product)) return false;
+      if (query && !`${product.product_name} ${product.description || ""}`.toLowerCase().includes(query)) return false;
+      return true;
+    });
+    const byDate = (product) => new Date(product.created_at).getTime() || 0;
+    const sorters = {
+      // Newest first, with sold-out items after everything a shopper can buy.
+      featured: (a, b) => Number(isAvailable(b)) - Number(isAvailable(a)) || byDate(b) - byDate(a),
+      "price-asc": (a, b) => Number(a.price) - Number(b.price),
+      "price-desc": (a, b) => Number(b.price) - Number(a.price),
+      "name-asc": (a, b) => a.product_name.localeCompare(b.product_name),
+    };
+    return [...filtered].sort(sorters[sortBy]);
+  }, [products, search, category, inStockOnly, sortBy]);
+
+  const totalPages = Math.max(1, Math.ceil(visibleProducts.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginatedProducts = visibleProducts.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const hasActiveFilters = search.trim() !== "" || category !== "all" || inStockOnly;
+
+  function applyFilter(setter, value) {
+    setter(value);
+    setPage(1);
+  }
+
+  function clearFilters() {
+    setSearch("");
+    setCategory("all");
+    setInStockOnly(false);
+    setPage(1);
+  }
+
+  function changePage(nextPage) {
+    setPage(nextPage);
+    document.getElementById("store-products")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function shareStore() {
+    const url = `${window.location.origin}/store/${encodeURIComponent(slug)}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: businessName || "Blue Space store", url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        toast.success("Store link copied");
+      }
+    } catch {
+      // Share sheet dismissed; nothing to do.
+    }
+  }
+
   const storeInitial = (businessName || slug || "S").charAt(0).toUpperCase();
   const showProfilePicture = Boolean(profilePicture) && !profileImageFailed;
   const storeTitle = businessName
@@ -63,374 +210,268 @@ function Store() {
   const storeDescription = businessName
     ? `Browse products and shop directly from ${businessName} on Blue Space.`
     : `Browse products and shop directly from this online store on Blue Space.`;
+  const whatsapp = whatsappNumber(phone);
 
-  useEffect(() => {
-    function onDocMouseDown(e) {
-      if (!openDropdown) return;
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setOpenDropdown(false);
-      }
-    }
-
-    function onKeyDown(e) {
-      if (e.key === "Escape") setOpenDropdown(false);
-    }
-
-    document.addEventListener("mousedown", onDocMouseDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onDocMouseDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [openDropdown]);
-
-  function addToCart(cartData) {
-    const availableQuantity = Math.max(0, Number(cartData.quantity) || 0);
-    const itemInCart = cart.find((item) => item.id === cartData.id);
-
-    if (availableQuantity === 0) {
-      toast.warning("This product is out of stock");
-      return;
-    }
-
-    if (itemInCart && itemInCart.quantity >= availableQuantity) {
-      toast.warning(`Only ${availableQuantity} item${availableQuantity === 1 ? "" : "s"} available`);
-      return;
-    }
-
-    setCart((prev) => {
-      const exists = prev.find((item) => item.id === cartData.id);
-      if (exists) {
-        return prev.map((item) =>
-          item.id === cartData.id
-            ? { ...item, quantity: item.quantity + 1 }
-            : item,
-        );
-      }
-      return [...prev, { ...cartData, availableQuantity, quantity: 1 }];
-    });
-  }
-
-  // Category filtering
-  const filteredProducts = products.filter((product) => {
-    if (selectedCategory === "All Products") return true;
-    if (selectedCategory === "Available") return product.status === "AVAILABLE";
-    if (selectedCategory === "Out of Stock")
-      return product.status === "OUT_OF_STOCK" || product.status === "Out_Of_Stock";
-    return true;
-  });
-
-  // Pagination
-  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / pageSize));
-  const paginatedProducts = filteredProducts.slice(
-    (page - 1) * pageSize,
-    page * pageSize,
+  const avatar = (size) => (
+    <div className={`${size} shrink-0 overflow-hidden rounded-2xl bg-white shadow-lg ring-4 ring-white`}>
+      {showProfilePicture ? (
+        <img
+          className="h-full w-full object-cover"
+          src={profilePicture}
+          alt={`${businessName || slug} logo`}
+          onError={() => setProfileImageFailed(true)}
+        />
+      ) : (
+        <span className="flex h-full w-full items-center justify-center bg-blue-100 text-2xl font-bold text-blue-700">
+          {storeInitial}
+        </span>
+      )}
+    </div>
   );
 
-  function selectCategory(category) {
-    setSelectedCategory(category);
-    setPage(1);
-    setOpenDropdown(false);
-  }
-
   return (
-    <div className="min-h-screen bg-gray-50">
-      <SEO
-        title={storeTitle}
-        description={storeDescription}
-        image={banner || profilePicture || undefined}
-      />
-      {/* Store Banner - Flex content on both mobile and desktop */}
-      <div
-        className="relative bg-linear-to-r from-blue-600 via-blue-500 to-blue-400 bg-cover bg-center p-4 sm:p-6 md:p-8 min-h-[180px] sm:min-h-[200px] md:min-h-[220px] overflow-hidden flex items-center"
+    <div className="min-h-screen bg-slate-50 pb-24 sm:pb-0">
+      <SEO title={storeTitle} description={storeDescription} image={banner || profilePicture || undefined} />
+
+      {/* Hero */}
+      <header
+        className="relative overflow-hidden bg-gradient-to-br from-blue-700 via-blue-600 to-sky-500 bg-cover bg-center"
         style={banner ? { backgroundImage: `url("${banner}")` } : undefined}
       >
-        {isLoading ? (
-          <div
-            className="relative mx-2 flex w-full max-w-7xl items-center gap-3 sm:gap-4 md:gap-8 animate-pulse"
-            aria-busy="true"
-            aria-label="Loading storefront"
-          >
-            <div className="h-20 w-20 shrink-0 rounded-full bg-white/30 sm:h-26 sm:w-26 md:h-28 md:w-28" />
-            <div className="min-w-0 flex-1 space-y-3">
-              <div className="h-6 w-2/3 rounded bg-white/30 sm:h-9 sm:w-1/2" />
-              <div className="h-4 w-36 rounded-full bg-white/20" />
-              <div className="h-4 w-48 max-w-full rounded-full bg-white/20" />
-              <div className="h-4 w-24 rounded bg-white/20" />
-            </div>
-          </div>
-        ) : (
-          <>
-        {banner && <div className="absolute inset-0 bg-slate-950/35" aria-hidden="true" />}
-        <div className="absolute top-0 right-0 w-72 h-72 bg-white/5 rounded-full blur-3xl -mr-48"></div>
-        <div className="absolute bottom-0 left-0 w-72 h-72 bg-white/5 rounded-full blur-3xl -ml-48"></div>
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-56 h-56 bg-white/5 rounded-full blur-2xl"></div>
-
-        <div className="relative max-w-7xl mx-2 w-full flex flex-row items-center gap-3 sm:gap-4 md:gap-8">
-          {/* Store Logo */}
-          <div className="relative shrink-0">
-            <div className="h-30 w-30 sm:h-26 sm:w-26 md:h-28 md:w-28 rounded-full border-0.5 border-white/30 shadow-xl overflow-hidden p-0.5 bg-gray-100">
-              {showProfilePicture ? (
-                <img
-                  className="h-full w-full object-cover rounded-full"
-                  src={profilePicture}
-                  alt={`${businessName || slug} profile`}
-                  onError={() => setProfileImageFailed(true)}
-                />
-              ) : (
-                <span className="flex h-full w-full items-center justify-center rounded-full bg-blue-100 text-3xl font-semibold text-blue-700">
-                  {storeInitial}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Store Details - Flex column with proper alignment */}
-          <div className="flex-1 flex flex-col justify-center min-w-0">
-            <h1 className="text-base sm:text-3xl md:text-3xl lg:text-4xl font-bold text-white mb-0.5 sm:mb-1 md:mb-2 truncate">
-              {businessName}
-            </h1>
-
-            <div className="flex flex-col items-start gap-1 sm:gap-2 md:gap-4">
-              <span className="flex gap-1 sm:gap-2 text-[10px] sm:text-md md:text-sm font-semibold text-white/90 items-center bg-white/10 backdrop-blur-sm px-2 sm:px-3 py-0.5 sm:py-1 rounded-full">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  strokeWidth={1.5}
-                  stroke="currentColor"
-                  className="size-2.5 sm:size-3 md:size-4"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 0 0 2.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 0 1-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 0 0-1.091-.852H4.5A2.25 2.25 0 0 0 2.25 4.5v2.25Z"
-                  />
-                </svg>
-                <span className="hidden xs:inline">{phone}</span>
-                <span className="xs:hidden">{phone?.slice(0, 10)}</span>
-              </span>
-
-              <span className="flex gap-1 sm:gap-2 text-[10px] sm:text-xs md:text-sm font-semibold text-white/90 items-center bg-white/10 backdrop-blur-sm px-2 sm:px-3 py-0.5 sm:py-1 rounded-full">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  strokeWidth={1.5}
-                  stroke="currentColor"
-                  className="size-2.5 sm:size-3 md:size-4"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75"
-                  />
-                </svg>
-                <span className="hidden xs:inline">{email}</span>
-                <span className="xs:hidden">{email}</span>
-              </span>
-
-              <div className="flex items-center gap-1">
-                <div className="flex items-center gap-0.5 sm:gap-1 text-white">
-                  <svg
-                    className="w-3 h-3 sm:w-4 sm:h-4 md:w-5 md:h-5"
-                    fill="currentColor"
-                    viewBox="0 0 20 20"
-                  >
-                    <path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z" />
-                    <path
-                      fillRule="evenodd"
-                      d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h3a1 1 0 100-2h-3zm-3 4a1 1 0 100 2h.01a1 1 0 100-2H7zm3 0a1 1 0 100 2h3a1 1 0 100-2h-3z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
-                  <span className="text-white font-semibold text-[10px] sm:text-xs md:text-base">
-                    {products.length}
-                  </span>
-                </div>
-                <span className="text-white/70 text-[10px] sm:text-xs md:text-sm">
-                  Products
-                </span>
+        <div className={`absolute inset-0 ${banner ? "bg-gradient-to-t from-slate-950/80 via-slate-950/30 to-transparent" : "bg-[radial-gradient(circle_at_80%_20%,rgba(255,255,255,0.18),transparent_45%)]"}`} aria-hidden="true" />
+        <div className={`relative mx-auto max-w-7xl px-4 pb-8 sm:px-6 sm:pb-10 lg:px-8 ${banner ? "pt-28 sm:pt-40" : "pt-8 sm:pt-12"}`}>
+          {isLoading ? (
+            <div className="flex animate-pulse items-center gap-4" aria-busy="true" aria-label="Loading store">
+              <div className="h-20 w-20 rounded-2xl bg-white/30 sm:h-24 sm:w-24" />
+              <div className="flex-1 space-y-3">
+                <div className="h-7 w-1/2 rounded bg-white/30" />
+                <div className="h-4 w-1/3 rounded bg-white/20" />
               </div>
             </div>
-          </div>
-          </div>
-            </>
-          )}
-      </div>
+          ) : (
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+              <div className="flex items-center gap-4">
+                {avatar("h-20 w-20 sm:h-24 sm:w-24")}
+                <div className="min-w-0">
+                  <h1 className="truncate text-2xl font-bold tracking-tight text-white sm:text-4xl">
+                    {businessName || slug}
+                  </h1>
+                  <p className="mt-1 text-sm text-white/80">
+                    {products.length} {products.length === 1 ? "product" : "products"}
+                    {availableCount !== products.length && ` · ${availableCount} available`}
+                    {" · "}Secure checkout with Mobile Money
+                  </p>
+                </div>
+              </div>
 
-      {/* Filter Navigation */}
-      <div className="border-b border-gray-200 h-20 justify-between py-3 sticky top-0 z-40 items-center flex gap-3 px-4 md:px-8 font-semibold bg-gray-100">
-        <div ref={dropdownRef} className="relative">
-          <button
-            type="button"
-            className="inline-flex bg-white items-center justify-center rounded-md text-blue-400 border hover:bg-brand-strong focus:ring-blue-medium shadow-xs font-medium leading-5 rounded-base text-sm px-4 py-2.5 focus:outline-none"
-            onClick={() => setOpenDropdown((v) => !v)}
-          >
-            Categories
-            <svg
-              className="w-4 h-4 ms-1.5 -me-0.5"
-              aria-hidden="true"
-              xmlns="http://www.w3.org/2000/svg"
-              width="24"
-              height="24"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="m19 9-7 7-7-7"
-              />
-            </svg>
-          </button>
-
-          {openDropdown && (
-            <div className="absolute left-0 mt-2 z-10 bg-white text-center shadow-md rounded-lg border-default-medium rounded-base shadow-lg w-44 animate-slide-down">
-              <ul
-                className="p-2 text-sm text-gray-600 text-body font-medium"
-                aria-label="Store dropdown"
-              >
-                {["All Products", "Available", "Out of Stock"].map((cat) => (
-                  <li key={cat} className="hover:bg-gray-100 rounded-lg">
-                    <button
-                      type="button"
-                      onClick={() => selectCategory(cat)}
-                      className={`inline-flex items-center w-full p-2 rounded cursor-pointer ${
-                        selectedCategory === cat
-                          ? "bg-blue-50 text-blue-600 font-semibold"
-                          : "hover:bg-neutral-tertiary-medium hover:text-heading"
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <div className="flex flex-wrap gap-2">
+                {whatsapp && <ContactButton href={`https://wa.me/${whatsapp}`} icon={FaWhatsapp} label="WhatsApp" external />}
+                {phone && <ContactButton href={`tel:${phone}`} icon={Phone} label="Call" />}
+                {email && <ContactButton href={`mailto:${email}`} icon={Mail} label="Email" />}
+                <button
+                  type="button"
+                  onClick={shareStore}
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-white px-3.5 text-sm font-semibold text-blue-700 shadow-sm transition hover:bg-blue-50"
+                >
+                  <Share2 size={15} /> Share
+                </button>
+              </div>
             </div>
           )}
         </div>
+      </header>
 
-        <div className="flex items-center gap-2 shrink-0">
+      {/* Sticky toolbar */}
+      <div className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
+          <label className="relative flex-1">
+            <span className="sr-only">Search this store</span>
+            <Search size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => applyFilter(setSearch, e.target.value)}
+              placeholder={`Search ${businessName || "this store"}`}
+              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-9 text-sm outline-none transition focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => applyFilter(setSearch, "")}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-md text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </label>
+
           <button
+            type="button"
             onClick={() => setOpenCart(true)}
-            className="relative p-3 mb-2 bg-white text-blue-500 rounded-md shadow-sm cursor-pointer hover:bg-gray-100"
+            className="relative inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-blue-600 px-3 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700 sm:px-4"
+            aria-label={`Open cart, ${cartUnits} ${cartUnits === 1 ? "item" : "items"}`}
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-              strokeWidth={1.5}
-              stroke="currentColor"
-              className="size-6"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z"
-              />
-            </svg>
-            {cart.length > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-red-500 text-white text-xs flex items-center justify-center">
-                {cart.length}
-              </span>
+            <ShoppingBag size={18} />
+            <span className="hidden sm:inline">Cart</span>
+            {cartUnits > 0 && (
+              <>
+                <span className="hidden text-white/80 md:inline">· {formatMoney(cartSubtotal)}</span>
+                <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-amber-400 px-1 text-xs font-bold text-slate-900 ring-2 ring-white">
+                  {cartUnits}
+                </span>
+              </>
             )}
           </button>
         </div>
       </div>
 
-      {/* Product Grid - Fixed Arrangement */}
-      <div className="max-w-7xl mx-auto px-2 py-6 sm:px-4 sm:py-8">
+      <main id="store-products" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        {/* Filters */}
+        {!isLoading && products.length > 0 && (
+          <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div className="-mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 sm:pb-0 lg:flex-1" role="group" aria-label="Categories">
+              {[{ value: "all", label: "All" }, ...categories.map((c) => ({ value: c, label: formatCategory(c) }))].map((chip) => {
+                const active = category === chip.value;
+                return (
+                  <button
+                    key={chip.value}
+                    type="button"
+                    onClick={() => applyFilter(setCategory, chip.value)}
+                    aria-pressed={active}
+                    className={`h-9 shrink-0 cursor-pointer rounded-full px-4 text-sm font-semibold transition ${
+                      active
+                        ? "bg-slate-900 text-white"
+                        : "bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-100"
+                    }`}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex shrink-0 items-center gap-3">
+              <label className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full bg-white px-3.5 text-sm font-semibold text-slate-600 ring-1 ring-inset ring-slate-200">
+                <input
+                  type="checkbox"
+                  checked={inStockOnly}
+                  onChange={(e) => applyFilter(setInStockOnly, e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                />
+                In stock only
+              </label>
+              <label className="relative flex-1 sm:flex-none">
+                <span className="sr-only">Sort products</span>
+                <ArrowUpDown size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <select
+                  value={sortBy}
+                  onChange={(e) => applyFilter(setSortBy, e.target.value)}
+                  className="h-9 w-full cursor-pointer appearance-none rounded-full border-0 bg-white pl-9 pr-9 text-sm font-semibold text-slate-600 ring-1 ring-inset ring-slate-200 focus:ring-2 focus:ring-blue-300 sm:w-48"
+                >
+                  {SORT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </div>
+        )}
+
+        {hasActiveFilters && !isLoading && (
+          <div className="mb-4 flex items-center justify-between text-sm">
+            <span className="text-slate-500">
+              {visibleProducts.length} {visibleProducts.length === 1 ? "result" : "results"}
+            </span>
+            <button type="button" onClick={clearFilters} className="cursor-pointer font-semibold text-blue-600 hover:text-blue-700">
+              Clear filters
+            </button>
+          </div>
+        )}
+
         {isLoading ? (
-          <div
-            className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-6"
-            aria-busy="true"
-            aria-label="Loading products"
-          >
-            {Array.from({ length: pageSize }, (_, index) => (
-              <div
-                key={index}
-                className="overflow-hidden rounded-xl border border-gray-200 bg-white p-3 shadow-sm animate-pulse"
-              >
-                <div className="aspect-square rounded-lg bg-gray-200" />
-                <div className="mt-3 h-4 w-3/4 rounded bg-gray-200" />
-                <div className="mt-2 h-4 w-1/2 rounded bg-gray-100" />
-                <div className="mt-4 h-9 rounded-lg bg-gray-100" />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4" aria-busy="true" aria-label="Loading products">
+            {Array.from({ length: 8 }, (_, index) => (
+              <div key={index} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                <div className="aspect-square animate-pulse bg-slate-100" />
+                <div className="space-y-2 p-4">
+                  <div className="h-3 w-1/3 animate-pulse rounded bg-slate-100" />
+                  <div className="h-4 w-3/4 animate-pulse rounded bg-slate-100" />
+                  <div className="h-10 animate-pulse rounded-xl bg-slate-100" />
+                </div>
               </div>
             ))}
           </div>
-        ) : filteredProducts.length > 0 ? (
+        ) : visibleProducts.length > 0 ? (
           <>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-6 animate-stagger">
-              {paginatedProducts.map((data) => (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+              {paginatedProducts.map((product) => (
                 <ProductCard
-                  key={data.id}
-                  data={data}
-                  img={data.img}
-                  title={data.product_name}
-                  price={data.price}
-                  status={data.status}
-                  addToCart={addToCart}
-                  setOpenCart={setOpenCart}
-                  setOpenViewCard={setOpenViewCard}
-                  setViewProductDetails={setViewProductDetails}
+                  key={product.id}
+                  product={product}
+                  cartQuantity={cartQuantities[product.id] || 0}
+                  onAddToCart={addToCart}
+                  onOpen={openProductDetails}
+                  onViewCart={() => setOpenCart(true)}
                 />
               ))}
             </div>
-
-            {/* Pagination Controls */}
-            {filteredProducts.length > pageSize && (
-              <div className="mt-8 flex items-center justify-center gap-3 animate-fade-in">
-                <button
-                  onClick={() => setPage((value) => Math.max(1, value - 1))}
-                  disabled={page === 1}
-                  className="px-4 py-2 rounded-lg border bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                >
-                  Previous
-                </button>
-                <span className="text-sm text-gray-600">
-                  Page {page} of {totalPages}
-                </span>
-                <button
-                  onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
-                  disabled={page === totalPages}
-                  className="px-4 py-2 rounded-lg border bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                >
-                  Next
-                </button>
+            {totalPages > 1 && (
+              <div className="mt-8 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                <Pagination
+                  page={currentPage}
+                  pageSize={PAGE_SIZE}
+                  totalItems={visibleProducts.length}
+                  onPageChange={changePage}
+                />
               </div>
             )}
           </>
         ) : (
-          <div className="text-center py-12">
-            <svg
-              className="w-16 h-16 mx-auto text-gray-300 mb-4"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={1.5}
-                d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
-              />
-            </svg>
-            <h3 className="text-lg font-medium text-gray-600">
-              {selectedCategory !== "All Products"
-                ? "No products in this category"
-                : "No products found"}
+          <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
+            <span className="grid h-14 w-14 place-items-center rounded-2xl bg-slate-100 text-slate-500">
+              {products.length === 0 ? <PackageOpen size={26} /> : <Search size={24} />}
+            </span>
+            <h3 className="mt-4 text-base font-semibold text-slate-900">
+              {products.length === 0 ? "No products yet" : "No products match your search"}
             </h3>
-            <p className="text-gray-400">
-              {selectedCategory !== "All Products"
-                ? "Try a different category."
-                : "This store doesn't have any products yet."}
+            <p className="mt-1 text-sm text-slate-500">
+              {products.length === 0
+                ? "This store hasn't added any products yet. Check back soon."
+                : "Try a different search or category."}
             </p>
+            {products.length > 0 && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="mt-5 cursor-pointer rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Clear filters
+              </button>
+            )}
           </div>
         )}
-      </div>
+      </main>
+
+      {/* Mobile cart bar */}
+      {cartUnits > 0 && !openCart && (
+        <div className="fixed inset-x-0 bottom-0 z-40 p-3 sm:hidden">
+          <button
+            type="button"
+            onClick={() => setOpenCart(true)}
+            className="flex w-full cursor-pointer items-center justify-between rounded-2xl bg-slate-900 px-4 py-3.5 text-white shadow-xl"
+          >
+            <span className="flex items-center gap-2 text-sm font-semibold">
+              <span className="grid h-7 w-7 place-items-center rounded-full bg-amber-400 text-xs font-bold text-slate-900">{cartUnits}</span>
+              View cart
+            </span>
+            <span className="flex items-center gap-1.5 text-sm font-bold">
+              {formatMoney(cartSubtotal)}
+              <Check size={16} className="text-emerald-400" />
+            </span>
+          </button>
+        </div>
+      )}
 
       {openCart && (
         <Cart
@@ -439,12 +480,22 @@ function Store() {
           setOpenCart={setOpenCart}
           storeData={storeData}
           storeSlug={slug}
+          storeName={businessName}
         />
       )}
-      {openViewCard && (
+      {openViewCard && viewProductDetails && (
         <ViewProduct
           productDetails={viewProductDetails}
           setViewOpen={setOpenViewCard}
+          cartQuantity={cartQuantities[viewProductDetails.id] || 0}
+          onViewCart={() => {
+            setOpenViewCard(false);
+            setOpenCart(true);
+          }}
+          onAddToCart={() => {
+            addToCart(viewProductDetails);
+            setOpenViewCard(false);
+          }}
         />
       )}
     </div>
