@@ -16,7 +16,7 @@ const sections = [
   ["Refund timing", "Approved refunds target initiation within three business days, subject to Moolre confirmation. Mobile network or bank receipt may take additional time. Blue Space never forces store credit."],
   ["Disputes", "Support acknowledges cases within one business day, allows two business days for a response, freezes only the disputed order, and aims to issue a written decision within five business days after complete evidence. One appeal is allowed within seven calendar days."],
   ["Prohibited conduct", "Illegal or counterfeit goods, stolen property, prohibited weapons or drugs, unsafe services, fraud, phishing, harassment and infringing content are prohibited."],
-  ["Support", "0508796463 / 0257913431 / 0539278827, Monday–Saturday, 8:00 AM–8:00 PM GMT."],
+  ["Support", "WhatsApp 0539278827, Monday–Saturday, 8:00 AM–8:00 PM GMT."],
   ["Legal review", "Registration is pending. Complete the registered entity details after registration and obtain Ghana-qualified legal review before public launch."],
 ];
 
@@ -39,7 +39,22 @@ export default function TermsAndConditions() {
           {sections.map(([title, text]) => (
             <section key={title}>
               <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
-              <p className="mt-2 text-sm leading-7 text-slate-600">{text}</p>
+              <p className="mt-2 text-sm leading-7 text-slate-600">
+                {title === "Support" ? (
+                  <>
+                    WhatsApp{" "}
+                    <a
+                      href="https://wa.me/233539278827?text=Hello%20Blue%20Space%20Support%2C%20I%20need%20help%20with%3A%20"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-semibold text-blue-700 underline"
+                    >
+                      0539278827
+                    </a>
+                    , Monday–Saturday, 8:00 AM–8:00 PM GMT.
+                  </>
+                ) : text}
+              </p>
             </section>
           ))}
         </div>

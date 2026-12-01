@@ -4,7 +4,7 @@
 
 **Operator:** Business registration pending; Blue Space
 
-**Customer and technical support:** 0508796463 / 0257913431 / 0539278827
+**Customer and technical support:** WhatsApp 0539278827
 **Published support hours:** Monday–Saturday, 8:00 AM–8:00 PM GMT
 
 ## 1. Scope
@@ -96,6 +96,6 @@ Blue Space may update this Policy for legal, security, provider, operational, or
 ## 18. Contact
 
 Privacy questions and rights requests:
-**0508796463 / 0257913431 / 0539278827**
+**WhatsApp 0539278827**
 
 Published support hours: **Monday–Saturday, 8:00 AM–8:00 PM GMT**

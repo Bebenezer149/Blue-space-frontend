@@ -16,7 +16,7 @@ const sections = [
   ["Data minimisation", "Blue Space does not expose private hostel room numbers, live GPS coordinates or device IMEIs to other users."],
   ["Your rights", "Subject to Ghanaian law, you may request access, correction, deletion, restriction or objection, information about recipients, withdrawal of consent, or a copy of applicable personal data."],
   ["Seller responsibility", "Sellers must use buyer data only for fulfilment, support and lawful transaction purposes. They must not publish, sell or misuse buyer data or retain it for unrelated purposes."],
-  ["Complaints", "Privacy questions or rights requests: 0508796463 / 0257913431 / 0539278827, Monday–Saturday, 8:00 AM–8:00 PM GMT."],
+  ["Complaints", "Privacy questions or rights requests: WhatsApp 0539278827, Monday–Saturday, 8:00 AM–8:00 PM GMT."],
 ];
 
 export default function PrivacyPolicy() {
@@ -38,7 +38,22 @@ export default function PrivacyPolicy() {
           {sections.map(([title, text]) => (
             <section key={title}>
               <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
-              <p className="mt-2 text-sm leading-7 text-slate-600">{text}</p>
+              <p className="mt-2 text-sm leading-7 text-slate-600">
+                {title === "Complaints" ? (
+                  <>
+                    Privacy questions or rights requests: WhatsApp{" "}
+                    <a
+                      href="https://wa.me/233539278827?text=Hello%20Blue%20Space%20Support%2C%20I%20have%20a%20privacy%20question%20or%20request%3A%20"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-semibold text-blue-700 underline"
+                    >
+                      0539278827
+                    </a>
+                    , Monday–Saturday, 8:00 AM–8:00 PM GMT.
+                  </>
+                ) : text}
+              </p>
             </section>
           ))}
         </div>

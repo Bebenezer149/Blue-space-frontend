@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   CalendarDays,
   Check,
+  MessageCircle,
   MapPin,
   PackageCheck,
   ShieldCheck,
@@ -20,6 +21,9 @@ function OrderConfirmation() {
   const [isLoading, setIsLoading] = useState(true);
   const [isConfirming, setIsConfirming] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const reportUrl = `https://wa.me/233539278827?text=${encodeURIComponent(
+    `Hello Blue Space Support, I need help with order #${order?.id || ""}. My issue or request is: `,
+  )}`;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -263,6 +267,17 @@ function OrderConfirmation() {
               <p className="mt-3 text-center text-xs leading-5 text-slate-400">
                 Your confirmation lets the seller know your package has arrived.
               </p>
+              {order && (
+                <a
+                  href={reportUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-white px-5 py-3 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                >
+                  <MessageCircle size={18} />
+                  Report a problem on WhatsApp
+                </a>
+              )}
             </div>
           </div>
         </section>

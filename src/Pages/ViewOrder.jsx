@@ -16,6 +16,8 @@ function ViewOrder({ setIsOpen, orderDetails }) {
   const [handoffCode, setHandoffCode] = useState("");
   const [handoffError, setHandoffError] = useState("");
   const [handoffLoading, setHandoffLoading] = useState(false);
+  const [regeneratingLink, setRegeneratingLink] = useState(false);
+  const [confirmationLink, setConfirmationLink] = useState("");
 
   const token = localStorage.getItem("token");
 
@@ -178,6 +180,46 @@ function ViewOrder({ setIsOpen, orderDetails }) {
       setHandoffError(requestError.message || "Unable to verify the handoff code.");
     } finally {
       setHandoffLoading(false);
+    }
+  }
+
+  async function regenerateConfirmationLink() {
+    if (regeneratingLink) return;
+    setRegeneratingLink(true);
+    setError(false);
+    setSuccess(false);
+    try {
+      const response = await fetch(`${API_URL}/orders/${order.id}/confirmation-link`, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(result?.message || "Unable to regenerate the delivery link.");
+      }
+
+      setConfirmationLink(result.confirmation_url);
+      setSuccess(true);
+      setMessage(result.message);
+    } catch (requestError) {
+      setError(true);
+      setMessage(requestError.message || "Unable to regenerate the delivery link.");
+    } finally {
+      setRegeneratingLink(false);
+    }
+  }
+
+  async function copyConfirmationLink() {
+    try {
+      await navigator.clipboard.writeText(confirmationLink);
+      setSuccess(true);
+      setMessage("Delivery confirmation link copied.");
+    } catch {
+      setError(true);
+      setMessage("Could not copy the link. Select and copy it manually.");
     }
   }
 
@@ -368,6 +410,40 @@ function ViewOrder({ setIsOpen, orderDetails }) {
             </p>
           </div>
         </div>
+
+        {order.payment_method === "MOMO" && status === "CONFIRMED" && (
+          <div className="mt-5 rounded-xl border border-blue-200 bg-blue-50 p-4">
+            <p className="text-sm leading-6 text-blue-900">
+              If the buyer did not receive their delivery link, generate a fresh link and send it by SMS. This replaces the previous link.
+            </p>
+            <button
+              type="button"
+              onClick={regenerateConfirmationLink}
+              disabled={regeneratingLink}
+              className="mt-3 inline-flex min-h-10 items-center justify-center rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-wait disabled:opacity-60"
+            >
+              {regeneratingLink ? "Generating link…" : "Regenerate and resend buyer link"}
+            </button>
+            {confirmationLink && (
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                <input
+                  type="text"
+                  readOnly
+                  aria-label="Regenerated delivery confirmation link"
+                  value={confirmationLink}
+                  className="min-w-0 flex-1 rounded-lg border border-blue-200 bg-white px-3 py-2 text-sm text-slate-700"
+                />
+                <button
+                  type="button"
+                  onClick={copyConfirmationLink}
+                  className="rounded-lg border border-blue-300 bg-white px-4 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-100"
+                >
+                  Copy link
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Action Buttons */}
         <div className="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-4 border-t border-gray-200">

@@ -84,7 +84,7 @@ const socials = [
   { icon: FaInstagram, label: "Instagram", handle: "@bluespaceofficial26", href: "https://www.instagram.com/bluespaceofficial26?igsh=MXgzM3pkZzloYnpqZg%3D%3D&utm_source=qr" },
   { icon: FaFacebook, label: "Facebook", handle: "Blue Space ", href: "https://www.facebook.com/profile.php?id=61592502765679&mibextid=wwXIfr" },
   { icon: FaTwitter, label: "Twitter", handle: "@bluespacegh", href: "" },
-  { icon: FaWhatsapp, label: "WhatsApp", handle: "+233 59 721 0306", href: "https://wa.me/+233597210306" },
+  { icon: FaWhatsapp, label: "WhatsApp support", handle: "0539278827", href: "https://wa.me/233539278827?text=Hello%20Blue%20Space%20Support%2C%20I%20need%20help%20with%3A%20" },
   // { icon: FaTiktok, label: "TikTok", handle: "@bluespacegh", href: "#" },
   { icon: FaLinkedin, label: "LinkedIn", handle: "Blue Space", href: "#" },
 ];
