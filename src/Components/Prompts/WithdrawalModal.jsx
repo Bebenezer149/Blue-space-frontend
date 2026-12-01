@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   Check,
@@ -8,6 +8,45 @@ import {
 } from "lucide-react";
 import { toast } from "../../toast";
 import { API_URL } from "../../config";
+
+const STATUS_POLL_ATTEMPTS = 5;
+const STATUS_POLL_INTERVAL_MS = 4000;
+
+// The idempotency key must survive retries, including closing and reopening
+// this modal after a timeout, or the backend treats a retry as a new payout.
+// It is only discarded once the server has recorded an outcome.
+function idempotencyStorageKey(channel, receiverPhone, amountToWithdraw) {
+  return `withdrawal-idempotency:${channel}:${receiverPhone}:${Number(amountToWithdraw).toFixed(2)}`;
+}
+
+function getIdempotencyKey(storageKey) {
+  try {
+    const existing = sessionStorage.getItem(storageKey);
+    if (existing) return existing;
+    const created = crypto.randomUUID();
+    sessionStorage.setItem(storageKey, created);
+    return created;
+  } catch {
+    return crypto.randomUUID();
+  }
+}
+
+function clearIdempotencyKey(storageKey) {
+  try {
+    sessionStorage.removeItem(storageKey);
+  } catch {
+    // Storage unavailable; nothing to clear.
+  }
+}
+
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function readJson(response) {
+  const contentType = response.headers.get("content-type") || "";
+  return contentType.includes("application/json") ? response.json() : null;
+}
 
 function WithdrawalModal({
   channel,
@@ -22,6 +61,14 @@ function WithdrawalModal({
   const [verifiedName, setVerifiedName] = useState("");
   const [verificationAttempt, setVerificationAttempt] = useState(0);
   const token = localStorage.getItem("token");
+  const isMounted = useRef(true);
+
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -79,31 +126,76 @@ function WithdrawalModal({
     return () => controller.abort();
   }, [channel, receiverPhone, token, verificationAttempt]);
 
+  async function pollPayoutStatus(payoutId) {
+    for (let attempt = 0; attempt < STATUS_POLL_ATTEMPTS; attempt++) {
+      await wait(STATUS_POLL_INTERVAL_MS);
+      if (!isMounted.current) return "PENDING";
+
+      try {
+        const response = await fetch(`${API_URL}/payouts/${payoutId}/status`, {
+          headers: {
+            Accept: "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+        });
+        const result = await readJson(response);
+        const status = result?.payout_status;
+        if (status && status !== "PENDING") return status;
+      } catch {
+        // Keep polling; the payout stays pending server-side until confirmed.
+      }
+    }
+    return "PENDING";
+  }
+
   async function handleConfirmTransfer() {
     if (isVerifying || verificationError || isSubmitting) {
       return;
     }
 
+    const storageKey = idempotencyStorageKey(
+      channel,
+      receiverPhone,
+      amountToWithdraw,
+    );
+
     setIsSubmitting(true);
     try {
-      const response = await fetch(`${API_URL}/transfer`, {
-        method: "POST",
-        headers: {
-          Accept: "application/json",
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          channel: String(channel),
-          receiver: receiverPhone,
-          amount: amountToWithdraw,
-          idempotency_key: crypto.randomUUID(),
-        }),
-      });
-      const contentType = response.headers.get("content-type") || "";
-      const result = contentType.includes("application/json")
-        ? await response.json()
-        : null;
+      let response;
+      try {
+        response = await fetch(`${API_URL}/transfer`, {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            channel: String(channel),
+            receiver: receiverPhone,
+            amount: amountToWithdraw,
+            idempotency_key: getIdempotencyKey(storageKey),
+          }),
+        });
+      } catch {
+        // Outcome unknown: keep the key so a retry can't create a second payout.
+        throw new Error(
+          "We couldn't confirm your withdrawal. Please try again — you won't be charged twice.",
+        );
+      }
+
+      const result = await readJson(response);
+
+      if (response.status >= 500) {
+        // Outcome unknown: keep the key for the retry.
+        throw new Error(
+          result?.message ||
+            "We couldn't confirm your withdrawal. Please try again — you won't be charged twice.",
+        );
+      }
+
+      // The server has a definitive answer for this key from here on.
+      clearIdempotencyKey(storageKey);
 
       if (!response.ok) {
         throw new Error(
@@ -111,12 +203,28 @@ function WithdrawalModal({
         );
       }
 
-      toast.success("Withdrawal successful");
+      let status = result?.payout_status;
+      if (status === "PENDING" && result?.payout_id) {
+        status = await pollPayoutStatus(result.payout_id);
+      }
+
+      if (status === "RELEASED") {
+        toast.success("Withdrawal successful");
+      } else if (status === "REFUNDED") {
+        toast.error(
+          "Withdrawal failed. The amount has been returned to your balance.",
+        );
+      } else {
+        toast.info(
+          "Your withdrawal is being processed. Your balance will update once it's confirmed.",
+          { autoClose: 6000 },
+        );
+      }
       onSuccess();
     } catch (error) {
       toast.error(error.message || "Unable to process the withdrawal.");
     } finally {
-      setIsSubmitting(false);
+      if (isMounted.current) setIsSubmitting(false);
     }
   }
 
