@@ -12,6 +12,7 @@ import Landing from "./Pages/Landing";
 import Marketplace from "./Pages/Marketplace";
 import SuccessPage from "./Pages/SuccessPage";
 import Transactions from "./Pages/Transactions";
+import Insights from "./Pages/Insights";
 // import Header from "./Components/Header";
 // import Store from "./Pages/Store";
 import SignUp from "./Pages/SignUp";
@@ -146,6 +147,14 @@ function App() {
           element={
             <ProtectedRoute>
               <OrderManager />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/insights"
+          element={
+            <ProtectedRoute>
+              <Insights />
             </ProtectedRoute>
           }
         />

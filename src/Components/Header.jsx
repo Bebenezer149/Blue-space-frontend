@@ -14,6 +14,7 @@ function Header() {
     { to: "/dashboard", label: "Home" },
     { to: "/products", label: "Products" },
     { to: "/order-manager", label: "Orders" },
+    { to: "/insights", label: "Insights" },
     { to: "/transactions", label: "Transactions" },
     { to: "/profile", label: "Profile" },
   ];

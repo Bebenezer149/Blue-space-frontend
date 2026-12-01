@@ -1,70 +1,125 @@
-import { toast } from "../../toast";
+import { Link } from "react-router-dom";
+import { Check, ShoppingCart, Store } from "lucide-react";
 
-function ProductCard({
-  data,
-  img,
-  title,
-  price,
-  status,
-  addToCart,
-  setOpenViewCard,
-  setViewProductDetails,
-}) {
-  const isOutOfStock =
-    status === "OUT_OF_STOCK" || status === "Out_Of_Stock" || Number(data.quantity) <= 0;
+const LOW_STOCK_LIMIT = 5;
+
+const formatPrice = (price) =>
+  `GH₵ ${Number(price || 0).toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/**
+ * Product card for the storefront and the marketplace shelf.
+ * Storefront: pass onAddToCart/onOpen/onViewCart. Once the product is in the cart the
+ * button switches to "Added to cart" and opens the cart, where the quantity is changed.
+ * Marketplace: without onAddToCart the card links to the seller's store instead.
+ */
+function ProductCard({ product, cartQuantity = 0, onAddToCart, onOpen, onViewCart }) {
+  const stock = Math.max(0, Number(product.quantity) || 0);
+  const isOutOfStock = product.status === "OUT_OF_STOCK" || stock === 0;
+  const isLowStock = !isOutOfStock && stock <= LOW_STOCK_LIMIT;
+  const inCart = cartQuantity > 0;
+  const storeLink = product.user?.link
+    ? `/store/${encodeURIComponent(product.user.link)}?ref=marketplace`
+    : null;
+  const open = () => (onOpen ? onOpen(product) : null);
 
   return (
-    <div className="surface-card group flex h-full w-full flex-col overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-[0_6px_18px_rgba(15,23,42,0.07)] transition-all duration-300 hover:-translate-y-1 hover:border-blue-200 hover:shadow-[0_14px_28px_rgba(37,99,235,0.14)] sm:rounded-2xl">
-      <div
-        className="relative aspect-square cursor-pointer overflow-hidden bg-slate-100 sm:aspect-[4/3]"
-        onClick={() => {
-          if (setOpenViewCard && setViewProductDetails) {
-            setViewProductDetails(data);
-            setOpenViewCard(true);
-          }
-        }}
+    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition duration-300 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-lg hover:shadow-blue-900/5">
+      <MediaWrapper
+        onOpen={onOpen && open}
+        storeLink={storeLink}
+        label={`View details for ${product.product_name}`}
       >
         <img
-          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
-          src={img}
-          alt={title}
+          src={product.img}
+          alt=""
+          loading="lazy"
+          className={`h-full w-full object-cover transition duration-500 group-hover:scale-105 ${isOutOfStock ? "opacity-60 grayscale" : ""}`}
         />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-slate-950/35 to-transparent" />
-        <div className={`absolute left-2 top-2 max-w-[calc(100%-1rem)] rounded-full px-2 py-1 text-[9px] font-bold leading-none shadow-sm backdrop-blur-md sm:left-3 sm:top-3 sm:px-3 sm:py-1.5 sm:text-xs ${isOutOfStock ? "bg-red-500/95 text-white" : "bg-emerald-500/95 text-white"}`}>
-          {isOutOfStock ? "Out of stock" : "Available"}
+        {isOutOfStock ? (
+          <span className="absolute left-2.5 top-2.5 rounded-full bg-slate-900/80 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur">
+            Sold out
+          </span>
+        ) : isLowStock ? (
+          <span className="absolute left-2.5 top-2.5 rounded-full bg-amber-500/95 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur">
+            Only {stock} left
+          </span>
+        ) : null}
+        {inCart && (
+          <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-blue-600 px-2 py-1 text-[11px] font-semibold text-white shadow">
+            <Check size={12} strokeWidth={3} /> {cartQuantity} in cart
+          </span>
+        )}
+      </MediaWrapper>
+
+      <div className="flex flex-1 flex-col p-3 sm:p-4">
+        {product.category && (
+          <p className="truncate text-[11px] font-medium uppercase tracking-wide text-slate-400">
+            {product.category.replaceAll("&", " & ")}
+          </p>
+        )}
+        <h3 className="mt-0.5 line-clamp-2 text-sm font-semibold leading-5 text-slate-900 sm:text-base">
+          {onOpen ? (
+            <button type="button" onClick={open} className="cursor-pointer text-left hover:text-blue-700">
+              {product.product_name}
+            </button>
+          ) : (
+            product.product_name
+          )}
+        </h3>
+        <p className="mt-1.5 text-base font-bold text-slate-900 sm:text-lg">{formatPrice(product.price)}</p>
+
+        <div className="mt-auto pt-3">
+          {!onAddToCart ? (
+            storeLink && (
+              <Link
+                to={storeLink}
+                className="inline-flex h-10 w-full items-center justify-center gap-1.5 truncate rounded-xl border border-blue-200 bg-blue-50 px-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 sm:text-sm"
+              >
+                <Store size={16} className="shrink-0" />
+                <span className="truncate">Visit {product.user.business_name || "store"}</span>
+              </Link>
+            )
+          ) : inCart ? (
+            <button
+              type="button"
+              onClick={onViewCart}
+              className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 sm:text-sm"
+            >
+              <Check size={16} strokeWidth={2.5} /> Added to cart
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onAddToCart(product)}
+              disabled={isOutOfStock}
+              className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-2 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none sm:text-sm"
+            >
+              <ShoppingCart size={16} /> {isOutOfStock ? "Sold out" : "Add to cart"}
+            </button>
+          )}
         </div>
       </div>
-      <div className="flex flex-1 flex-col p-2.5 sm:p-4">
-        <div className="min-h-10 sm:min-h-12">
-          <h1 className="line-clamp-2 text-sm font-bold leading-5 text-slate-800 sm:text-lg sm:leading-6">
-            {title || "Product Name"}
-          </h1>
-        </div>
-        <div className="mt-1 text-base font-bold text-blue-600 sm:mt-2 sm:text-xl md:text-2xl">
-          GH₵ {parseFloat(price).toFixed(2) || "0.00"}
-        </div>
-        <div className="mt-2 flex items-center gap-1.5 text-[10px] font-medium text-slate-500 sm:mt-3 sm:gap-2 sm:text-xs">
-          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${isOutOfStock ? "bg-red-400" : "bg-emerald-500"}`} />
-          {Math.max(0, Number(data.quantity) || 0)} in stock
-        </div>
-        <div className="mt-auto pt-2.5 sm:pt-4">
-          <button
-            disabled={isOutOfStock}
-            onClick={() => {
-              if (isOutOfStock) {
-                toast.warning("This product is not available at the moment");
-              } else {
-                addToCart(data);
-              }
-            }}
-            className="w-full rounded-md bg-blue-600 px-2 py-2.5 text-xs font-semibold text-white transition-all duration-200 cursor-pointer enabled:hover:bg-blue-700 enabled:hover:shadow-lg enabled:hover:shadow-blue-500/25 disabled:cursor-not-allowed disabled:opacity-50 sm:rounded-xl sm:py-3 sm:text-sm"
-          >
-            Add to Cart
-          </button>
-        </div>
-      </div>
-    </div>
+    </article>
   );
+}
+
+function MediaWrapper({ onOpen, storeLink, label, children }) {
+  const className = "relative block aspect-square cursor-pointer overflow-hidden bg-slate-100";
+  if (onOpen) {
+    return (
+      <button type="button" onClick={onOpen} className={className} aria-label={label}>
+        {children}
+      </button>
+    );
+  }
+  if (storeLink) {
+    return (
+      <Link to={storeLink} className={className} aria-label={label}>
+        {children}
+      </Link>
+    );
+  }
+  return <div className={className}>{children}</div>;
 }
 
 export default ProductCard;

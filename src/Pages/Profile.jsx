@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import Header from "../Components/Header";
-import EditProfilePictureModal from "./EditProfilePictureModal";
+import StoreBrandingCard from "../Components/StoreBrandingCard";
 import EditProfileModal from "./EditProfileModal";
 import { API_URL } from "../config";
 
@@ -37,7 +37,6 @@ function ProfileSkeleton() {
 
 function Profile() {
   const token = localStorage.getItem("token");
-  const [isEditPictureOpen, setIsEditPictureOpen] = useState(false);
   const [userData, setUserData] = useState({});
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(Boolean(token));
@@ -56,7 +55,7 @@ function Profile() {
       .then((res) => {
         setUserData(res.user || {});
       })
-      .catch((err) => {
+      .catch(() => {
         setUserData({});
       })
       .finally(() => setIsLoading(false));
@@ -65,7 +64,7 @@ function Profile() {
   const firstName = userData.first_name || "";
   const lastName = userData.last_name || "";
   const fullName = `${firstName} ${lastName}`.trim() || "User";
-  const profilePicture = userData.profile_picture;
+  const updateUser = (changes) => setUserData((currentData) => ({ ...currentData, ...changes }));
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -79,47 +78,13 @@ function Profile() {
         {isLoading ? (
           <ProfileSkeleton />
         ) : (
+          <div className="space-y-6">
+          <StoreBrandingCard user={userData} onUpdated={updateUser} />
+
           <div className="surface-card bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8">
-          {/* Avatar + name section */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4 mb-8">
-            <div className="relative shrink-0">
-              <div className="w-20 h-20 rounded-full bg-indigo-100 flex items-center justify-center text-2xl font-semibold text-indigo-600 overflow-hidden">
-                {profilePicture ? (
-                  <img
-                    className="h-full w-full rounded-full object-cover"
-                    src={profilePicture}
-                    alt=""
-                  />
-                ) : (
-                  <span>{firstName.charAt(0).toUpperCase() || "U"}</span>
-                )}
-              </div>
-              <button
-                onClick={() => setIsEditPictureOpen(true)}
-                className="p-1 absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs hover:bg-indigo-700 transition-colors border-none "
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  strokeWidth={1.5}
-                  stroke="currentColor"
-                  className="size-5 "
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125"
-                  />
-                </svg>
-              </button>
-            </div>
-            <div>
-              <h2 className="text-xl font-semibold text-gray-900">
-                {fullName}
-              </h2>
-              <p className="text-sm text-gray-500">Store Owner</p>
-            </div>
+          <div className="mb-6">
+            <h2 className="text-lg font-semibold text-gray-900">{fullName}</h2>
+            <p className="text-sm text-gray-500">Store owner</p>
           </div>
 
           {/* Info grid */}
@@ -167,20 +132,15 @@ function Profile() {
             </button>
           </div>
           </div>
+          </div>
         )}
       </main>
 
-      <EditProfilePictureModal
-        isOpen={isEditPictureOpen}
-        onClose={() => setIsEditPictureOpen(false)}
-      />
       {isEditProfileOpen && (
         <EditProfileModal
           data={userData}
           onClose={() => setIsEditProfileOpen(false)}
-          onUpdated={(updatedProfile) =>
-            setUserData((currentData) => ({ ...currentData, ...updatedProfile }))
-          }
+          onUpdated={updateUser}
         />
       )}
     </div>
