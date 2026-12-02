@@ -35,12 +35,13 @@ function SuccessPage() {
   const { state } = useLocation();
   const [searchParams] = useSearchParams();
   const orderId = searchParams.get("order");
+  const storeSlug = state?.storeSlug || searchParams.get("store");
   const isCod = searchParams.get("mode") === "COD" && Boolean(orderId);
   const [handoff, setHandoff] = useState(null);
   const [handoffError, setHandoffError] = useState("");
   const [copied, setCopied] = useState(false);
-  const storefrontPath = state?.storeSlug
-    ? `/store/${encodeURIComponent(state.storeSlug)}`
+  const storefrontPath = storeSlug
+    ? `/store/${encodeURIComponent(storeSlug)}`
     : "/marketplace";
 
   useEffect(() => {
@@ -273,7 +274,7 @@ function SuccessPage() {
 
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
               <Link
-                to="/marketplace"
+                to={storefrontPath}
                 className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
               >
                 Continue shopping

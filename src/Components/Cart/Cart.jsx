@@ -257,7 +257,12 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName, storeData }) =
       setCart([]);
       setOpenCart(false);
       if (checkoutPaymentMethod === "CASH") {
-        window.location.assign(`/success?order=${encodeURIComponent(result.order.id)}&mode=COD`);
+        const query = new URLSearchParams({
+          order: result.order.id,
+          mode: "COD",
+        });
+        if (storeSlug) query.set("store", storeSlug);
+        window.location.assign(`/success?${query.toString()}`);
       }
     } catch (err) {
       toast.error(err.message || "Failed to place order");
