@@ -7,7 +7,7 @@ import { API_URL } from "../config";
 function ResetPassword() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token");
-  const email=searchParams.get("email")
+  const phoneNumber = searchParams.get("phone");
 
   const [password, setPassword] = useState("");
   const [passwordConfirmation, setPasswordConfirmation] = useState("");
@@ -17,6 +17,11 @@ function ResetPassword() {
 
   function handleSubmit(e) {
     e.preventDefault();
+
+    if (!token || !phoneNumber) {
+      setErrorMessage("This password reset link is invalid. Request a new link using your phone number.");
+      return;
+    }
 
     if (!password || !passwordConfirmation) {
       toast.error("Please fill in all fields");
@@ -28,8 +33,8 @@ function ResetPassword() {
       return;
     }
 
-    if (password.length < 6) {
-      toast.error("Password must be at least 6 characters");
+    if (password.length < 8) {
+      toast.error("Password must be at least 8 characters");
       return;
     }
 
@@ -43,7 +48,7 @@ function ResetPassword() {
         "Content-Type": "application/json",
         Accept: "application/json",
       },
-      body: JSON.stringify({ token,email, password, 'password_confirmation':passwordConfirmation }),
+      body: JSON.stringify({ token, phone_number: phoneNumber, password, 'password_confirmation':passwordConfirmation }),
     })
       .then((res) => res.json())
       .then((res) => {
@@ -92,6 +97,7 @@ function ResetPassword() {
               placeholder="Enter new password"
               type="password"
               name="password"
+              minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -106,6 +112,7 @@ function ResetPassword() {
               placeholder="Confirm new password"
               type="password"
               name="password_confirmation"
+              minLength={8}
               value={passwordConfirmation}
               onChange={(e) => setPasswordConfirmation(e.target.value)}
               required

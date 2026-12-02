@@ -2,7 +2,7 @@ import { useState } from "react";
 import { toast } from "../toast";
 import { API_URL } from "../config";
 function ForgotPassword() {
-  const [email, setEmail] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
   const [loading, setLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
@@ -10,8 +10,8 @@ function ForgotPassword() {
   function handleSubmit(e) {
     e.preventDefault();
 
-    if (!email) {
-      toast.error("Please fill your email");
+    if (!phoneNumber) {
+      toast.error("Please enter your phone number");
       return;
     }
 
@@ -25,7 +25,7 @@ function ForgotPassword() {
         "Content-Type": "application/json",
         Accept: "application/json",
       },
-      body: JSON.stringify({ email }),
+      body: JSON.stringify({ phone_number: phoneNumber }),
     })
       .then((res) => res.json())
       .then((res) => {
@@ -48,7 +48,7 @@ function ForgotPassword() {
           Forgot Password ?
         </h1>
         <p className="text-gray-500 text-sm sm:text-base text-center mt-2">
-          Let us know your email and we'll send you a reset link.
+          Enter your registered phone number and we'll text you a reset link.
         </p>
         {errorMessage && (
           <div className="p-3 w-full mt-3 border border-red-600 bg-red-100 rounded-lg text-red-600 text-sm">
@@ -64,16 +64,18 @@ function ForgotPassword() {
           <div className="w-full">
             <label
               className="flex font-semibold items-start text-sm sm:text-base"
-              htmlFor=""
             >
-              Email
+              Phone number
             </label>
             <input
               className="w-full border p-2 mt-1 rounded-md outline-none text-sm sm:text-base"
-              placeholder="name@example.com"
-              type="email"
-              name="email"
-              onChange={(e) => setEmail(e.target.value)}
+              placeholder="0241234567"
+              type="tel"
+              name="phone_number"
+              autoComplete="tel"
+              inputMode="tel"
+              value={phoneNumber}
+              onChange={(e) => setPhoneNumber(e.target.value)}
               required
             />
           </div>
