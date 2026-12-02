@@ -4,7 +4,7 @@ import { API_URL } from "./config";
 // Only a random per-browser id is sent — no names, phone numbers or IP-based tracking.
 const VISITOR_KEY = "bs_visitor_id";
 
-function getVisitorId() {
+export function getVisitorId() {
   try {
     let id = localStorage.getItem(VISITOR_KEY);
     if (!id) {

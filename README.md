@@ -37,6 +37,24 @@ not enumerated there. Because this app uses client-side routing, dynamic metadat
 is applied after JavaScript runs; server-side rendering or prerendering is needed
 for crawlers that do not execute JavaScript.
 
+## Platform administrator dashboard
+
+The admin dashboard route is enabled only when `VITE_ADMIN_PATH` is set. Keep a
+long, random value in the ignored `.env.local` for local work and configure the
+same variable in the production frontend build environment. The route is an
+additional obscurity layer; all dashboard APIs still require an administrator
+account, password, and SMS one-time code.
+
+Before first use, the backend operator must set `ADMIN_BOOTSTRAP_EMAIL` and
+`ADMIN_BOOTSTRAP_PHONE` to the existing platform account that will become the
+first owner, deploy the database migrations, and configure Moolre SMS. When no
+admin exists, the dashboard displays **First-time owner setup**. The owner
+signs up there using the existing account's email and password and verifies the
+SMS code sent to its registered phone. This setup is available only once.
+Owner administrators can then onboard existing platform users into
+Administrator, Support, or Analyst roles from the dashboard; each invite is
+verified by SMS.
+
 ## React Compiler
 
 The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).

@@ -56,7 +56,7 @@ function ResetPassword() {
           toast.error(res.message || "Unable to reset password. Please try again.");
         }
       })
-      .catch((err) => {
+      .catch(() => {
         setErrorMessage("Network error. Please try again.");
         toast.error("Network error. Please try again.");
         setLoading(false);

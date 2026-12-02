@@ -154,7 +154,7 @@ function EditProduct({ setEditOpen, productDetails, onProductRefresh }) {
 
         return res.json();
       })
-      .then((res) => {
+      .then(() => {
         toast.success("Product updated successfully!");
         setLoading(false);
         if (onProductRefresh) {

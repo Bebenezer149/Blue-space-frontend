@@ -4,6 +4,7 @@
 // import heroImg from './assets/hero.png'
 // import './App.css'
 import { Routes, Route, useLocation } from "react-router-dom";
+import { useEffect } from "react";
 import ForgotPassword from "./Pages/ForgotPassword";
 import ResetPassword from "./Pages/ResetPassword";
 import Profile from "./Pages/Profile";
@@ -26,6 +27,11 @@ import ToastViewport from "./Components/ToastViewport";
 import SEO from "./Components/SEO";
 import TermsAndConditions from "./Pages/TermsAndConditions";
 import PrivacyPolicy from "./Pages/PrivacyPolicy";
+import AdminDashboard from "./Pages/AdminDashboard";
+import { API_URL } from "./config";
+import { getVisitorId } from "./storeTracking";
+
+const adminDashboardPath = (import.meta.env.VITE_ADMIN_PATH || "").replace(/^\/+|\/+$/g, "");
 
 const routeSEO = {
   "/": {
@@ -105,10 +111,42 @@ function RouteSEO() {
   return <SEO {...metadata} structuredData={structuredData} />;
 }
 
+function PlatformVisitTracker() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    if (adminDashboardPath && pathname === `/${adminDashboardPath}`) return;
+
+    const staticPaths = new Set([
+      "/", "/marketplace", "/login", "/register", "/dashboard", "/products",
+      "/add-products", "/order-manager", "/insights", "/transactions",
+      "/preview-order", "/forgot-password", "/reset-password", "/terms",
+      "/privacy", "/profile", "/success",
+    ]);
+    const safePath = pathname.startsWith("/store/")
+      ? "/store/:slug"
+      : pathname.startsWith("/buy-for-me/")
+        ? "/buy-for-me/:token"
+        : pathname.startsWith("/confirm-order/")
+          ? "/confirm-order/:token"
+          : staticPaths.has(pathname) ? pathname : "/other";
+
+    fetch(`${API_URL}/platform-visits`, {
+      method: "POST",
+      keepalive: true,
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({ visitor_id: getVisitorId(), path: safePath }),
+    }).catch((error) => console.warn("Platform visit tracking failed.", error));
+  }, [pathname]);
+
+  return null;
+}
+
 function App() {
   return (
     <>
       <RouteSEO />
+      <PlatformVisitTracker />
       <ToastViewport />
       {/* <Header/> */}
       <Routes>
@@ -191,6 +229,7 @@ function App() {
         <Route path="/success" element={<SuccessPage />} />
         {/* <Route path="/order-confirmation" element={<OrderConfirmation />} /> */}
         <Route path="/confirm-order/:token" element={<OrderConfirmation />} />
+        {adminDashboardPath && <Route path={`/${adminDashboardPath}`} element={<AdminDashboard />} />}
         
       </Routes>
     </>

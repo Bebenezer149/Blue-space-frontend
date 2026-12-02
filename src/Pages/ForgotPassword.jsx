@@ -36,7 +36,7 @@ function ForgotPassword() {
           setErrorMessage(res.message || "Unable to send link please try again");
         }
       })
-      .catch((err) => {
+      .catch(() => {
         setErrorMessage("Network error. Please try again.");
         setLoading(false);
       });

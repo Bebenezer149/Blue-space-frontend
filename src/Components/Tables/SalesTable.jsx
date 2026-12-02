@@ -37,7 +37,7 @@ function SalesTable() {
           );
         }
       })
-      .catch((err) => {
+      .catch(() => {
         setIsLoading(false);
       });
   }, []);
