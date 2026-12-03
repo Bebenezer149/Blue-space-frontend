@@ -8,6 +8,7 @@ import SalesTable from "../Components/Tables/SalesTable";
 import { API_URL } from "../config";
 import { toast } from "../toast";
 import { apiFetch } from "../api";
+import SellerReportForm from "../Components/SellerReportForm";
 
 const getDateKey = (date) =>
     `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -343,6 +344,8 @@ function Dashboard() {
                         formatValue={(value) => `${value} ${value === 1 ? "delivery" : "deliveries"}`}
                     />
                 </div>
+
+                <SellerReportForm />
 
                 {/* Table Section */}
                 <div className="mt-8 overflow-x-auto animate-fade-in-up">

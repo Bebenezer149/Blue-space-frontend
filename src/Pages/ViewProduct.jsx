@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { CalendarDays, Check, Flag, Package, Pencil, ShoppingCart, Tag, X } from "lucide-react";
+import { API_URL } from "../config";
+import { StarRating } from "../Components/Stars";
 
 function getVariantImages(productDetails) {
   if (Array.isArray(productDetails.product_image)) {
@@ -52,9 +54,12 @@ function ViewProduct({ productDetails, setViewOpen, onEdit, onAddToCart, cartQua
   const variantImages = getVariantImages(productDetails);
   const images = [productDetails.img, ...variantImages].filter(Boolean);
   const [selectedImage, setSelectedImage] = useState(productDetails.img);
+  const [reviews, setReviews] = useState(null);
+  const [reviewError, setReviewError] = useState(false);
   const activeImage = images.includes(selectedImage) ? selectedImage : productDetails.img;
   const stock = stockInfo(productDetails);
   const name = productDetails.product_name || "Product";
+  const isPublicStoreProduct = Boolean(onAddToCart);
   const close = () => setViewOpen(false);
 
   useEffect(() => {
@@ -69,6 +74,24 @@ function ViewProduct({ productDetails, setViewOpen, onEdit, onAddToCart, cartQua
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [setViewOpen]);
+
+  useEffect(() => {
+    if (!isPublicStoreProduct || !productDetails.id) return undefined;
+    const controller = new AbortController();
+    fetch(`${API_URL}/products/${productDetails.id}/reviews?per_page=3`, {
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Could not load product reviews.");
+        return response.json();
+      })
+      .then(setReviews)
+      .catch((error) => {
+        if (error.name !== "AbortError") setReviewError(true);
+      });
+    return () => controller.abort();
+  }, [isPublicStoreProduct, productDetails.id]);
 
   return (
     <div
@@ -175,6 +198,38 @@ function ViewProduct({ productDetails, setViewOpen, onEdit, onAddToCart, cartQua
                 </button>
               )}
             </div>
+
+            {isPublicStoreProduct && (
+              <section className="mt-6 border-t border-slate-100 pt-5">
+                <h3 className="text-sm font-semibold text-gray-900">Product reviews</h3>
+                {reviewError ? (
+                  <p className="mt-2 text-sm text-gray-500">Reviews could not be loaded right now.</p>
+                ) : !reviews ? (
+                  <p className="mt-2 text-sm text-gray-500">Loading reviews…</p>
+                ) : reviews.summary.count === 0 ? (
+                  <p className="mt-2 text-sm text-gray-500">No reviews yet.</p>
+                ) : (
+                  <>
+                    <div className="mt-2 flex items-center gap-2">
+                      <StarRating value={reviews.summary.average} size={15} />
+                      <span className="text-sm font-semibold text-gray-800">{reviews.summary.average.toFixed(1)}</span>
+                      <span className="text-xs text-gray-500">({reviews.summary.count} {reviews.summary.count === 1 ? "review" : "reviews"})</span>
+                    </div>
+                    <ul className="mt-3 divide-y divide-slate-100">
+                      {reviews.reviews.map((review) => (
+                        <li key={review.id} className="py-2.5 first:pt-0">
+                          <div className="flex items-center gap-2">
+                            <StarRating value={review.rating} size={13} />
+                            <span className="text-xs font-semibold text-gray-700">{review.reviewer_name}</span>
+                          </div>
+                          {review.comment && <p className="mt-1 whitespace-pre-line text-sm text-gray-600">{review.comment}</p>}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </section>
+            )}
 
             {(onEdit || onAddToCart) && (
               <div className="mt-auto flex flex-col-reverse gap-3 pt-7 sm:flex-row">

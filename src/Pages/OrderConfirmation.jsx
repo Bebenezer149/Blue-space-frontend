@@ -12,11 +12,13 @@ import { Link, useParams } from "react-router-dom";
 import { toast } from "../toast";
 import { API_URL } from "../config";
 import RateSellerCard from "../Components/RateSellerCard";
+import ProductReviewCard from "../Components/ProductReviewCard";
 
 function OrderConfirmation() {
   const { token } = useParams();
   const [order, setOrder] = useState(null);
   const [existingReview, setExistingReview] = useState(null);
+  const [productReviews, setProductReviews] = useState({});
   const [store, setStore] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isConfirming, setIsConfirming] = useState(false);
@@ -61,6 +63,7 @@ function OrderConfirmation() {
 
         setOrder(orderData);
         setExistingReview(result?.review || null);
+        setProductReviews(result?.product_reviews || {});
         setStore(result?.store || null);
       } catch (error) {
         if (error.name !== "AbortError") {
@@ -283,7 +286,22 @@ function OrderConfirmation() {
         </section>
 
         {order?.status === "DELIVERED" && (
-          <RateSellerCard token={token} store={store} existingReview={existingReview} />
+          <>
+            <RateSellerCard token={token} store={store} existingReview={existingReview} />
+            {Array.isArray(order.items) && order.items.length > 0 && (
+              <section className="mt-6 space-y-3">
+                <h2 className="text-lg font-semibold text-slate-900">Rate your products</h2>
+                {order.items.map((item, index) => (
+                  <ProductReviewCard
+                    key={item.id || item.product_id || index}
+                    token={token}
+                    item={item}
+                    existingReview={productReviews[item.id] || null}
+                  />
+                ))}
+              </section>
+            )}
+          </>
         )}
       </div>
     </main>
