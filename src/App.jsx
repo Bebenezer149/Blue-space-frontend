@@ -24,6 +24,7 @@ import OrderConfirmation from "./Pages/OrderConfirmation";
 import Store from "./Pages/Store";
 import ProtectedRoute from "./Components/ProtectedRoute";
 import ToastViewport from "./Components/ToastViewport";
+import InstallAppPrompt from "./Components/InstallAppPrompt";
 import SEO from "./Components/SEO";
 import TermsAndConditions from "./Pages/TermsAndConditions";
 import PrivacyPolicy from "./Pages/PrivacyPolicy";
@@ -148,6 +149,7 @@ function App() {
       <RouteSEO />
       <PlatformVisitTracker />
       <ToastViewport />
+      <InstallAppPrompt />
       {/* <Header/> */}
       <Routes>
         <Route path="/" element={<Landing />} />

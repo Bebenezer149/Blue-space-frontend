@@ -5,6 +5,14 @@ import "./index.css";
 import App from "./App.jsx";
 import "./analytics.js";
 
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/service-worker.js").catch((error) => {
+      console.error("Blue Space service worker registration failed.", error);
+    });
+  });
+}
+
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <BrowserRouter>

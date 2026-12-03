@@ -1,0 +1,26 @@
+{
+  "id": "/",
+  "name": "Blue Space",
+  "short_name": "Blue Space",
+  "description": "Shop Ghanaian stores and manage your Blue Space business.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2563eb",
+  "categories": ["shopping", "business"],
+  "icons": [
+    {
+      "src": "/icons/bluespace-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/bluespace-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

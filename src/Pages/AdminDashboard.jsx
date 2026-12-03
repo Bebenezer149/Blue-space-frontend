@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Download } from "lucide-react";
 import { API_URL } from "../config";
 
 const money = (value) =>
@@ -41,6 +42,126 @@ function MetricCard({ label, value, note }) {
   );
 }
 
+function SkeletonBlock({ className }) {
+  return <div aria-hidden="true" className={`animate-pulse rounded bg-slate-200 ${className}`} />;
+}
+
+function AdminTableSkeleton({ columns, rows = 5 }) {
+  return (
+    <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <table className="min-w-full text-left">
+        <thead className="bg-slate-50">
+          <tr>{Array.from({ length: columns }, (_, index) => (
+            <th key={index} className="p-3"><SkeletonBlock className="h-3 w-20" /></th>
+          ))}</tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {Array.from({ length: rows }, (_, row) => (
+            <tr key={row}>{Array.from({ length: columns }, (_, column) => (
+              <td key={column} className="p-3">
+                <SkeletonBlock className={`h-4 ${column === 0 ? "w-32" : "w-20"}`} />
+                {column === 0 && <SkeletonBlock className="mt-2 h-3 w-24" />}
+              </td>
+            ))}</tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function AdminDashboardSkeleton({ tab }) {
+  let content;
+
+  if (tab === "Overview") {
+    content = (
+      <div className="space-y-6">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }, (_, index) => (
+            <div key={index} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <SkeletonBlock className="h-4 w-3/4" />
+              <SkeletonBlock className="mt-3 h-7 w-1/2" />
+              <SkeletonBlock className="mt-2 h-3 w-full" />
+            </div>
+          ))}
+        </div>
+        <div className="grid gap-4 lg:grid-cols-2">
+          {Array.from({ length: 4 }, (_, index) => (
+            <div key={index} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <SkeletonBlock className="h-5 w-1/2" />
+              {Array.from({ length: 4 }, (_, row) => (
+                <SkeletonBlock key={row} className="mt-4 h-4 w-full" />
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <SkeletonBlock className="m-5 h-5 w-1/3" />
+          {Array.from({ length: 4 }, (_, index) => (
+            <div key={index} className="flex justify-between gap-4 border-t border-slate-100 px-5 py-3">
+              <SkeletonBlock className="h-4 w-2/3" />
+              <SkeletonBlock className="h-4 w-24" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  } else if (tab === "Reports") {
+    content = (
+      <div className="space-y-3">
+        {Array.from({ length: 4 }, (_, index) => (
+          <div key={index} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <SkeletonBlock className="h-5 w-2/3" />
+            <SkeletonBlock className="mt-3 h-4 w-1/2" />
+            <SkeletonBlock className="mt-5 h-4 w-full" />
+            <SkeletonBlock className="mt-2 h-4 w-4/5" />
+          </div>
+        ))}
+      </div>
+    );
+  } else if (tab === "Admins") {
+    content = (
+      <div className="grid gap-5 lg:grid-cols-[1fr_1.2fr]">
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <SkeletonBlock className="h-5 w-1/2" />
+          <SkeletonBlock className="h-4 w-full" />
+          {Array.from({ length: 4 }, (_, index) => (
+            <SkeletonBlock key={index} className="h-10 w-full rounded-lg" />
+          ))}
+        </div>
+        <div className="space-y-3">
+          {Array.from({ length: 4 }, (_, index) => (
+            <div key={index} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <SkeletonBlock className="h-5 w-2/3" />
+              <SkeletonBlock className="mt-2 h-4 w-1/2" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  } else {
+    const columns = tab === "Users" ? 9 : tab === "Orders" ? 6 : tab === "Activity" ? 4 : 5;
+    content = (
+      <div className="space-y-3">
+        {tab === "Transactions" && (
+          <div className="flex items-center gap-3">
+            <SkeletonBlock className="h-4 w-28" />
+            <SkeletonBlock className="h-10 w-32 rounded-lg" />
+          </div>
+        )}
+        <AdminTableSkeleton columns={columns} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="mb-4" role="status" aria-live="polite">
+      <span className="sr-only">Loading {tab.toLowerCase()}…</span>
+      {content}
+    </div>
+  );
+}
+
 function AdminDashboard() {
   const [token, setToken] = useState(() => sessionStorage.getItem("admin_token") || "");
   const [admin, setAdmin] = useState(null);
@@ -63,6 +184,7 @@ function AdminDashboard() {
   const [invite, setInvite] = useState({ email: "", phone: "", role: "SUPPORT", otp: "" });
   const [inviteChallenge, setInviteChallenge] = useState("");
   const [busy, setBusy] = useState(false);
+  const [exportingUsers, setExportingUsers] = useState(false);
 
   const allowedTabs = useMemo(
     () => {
@@ -252,6 +374,46 @@ function AdminDashboard() {
     }
   }
 
+  async function downloadUsers() {
+    if (exportingUsers) return;
+    setExportingUsers(true);
+    setError("");
+
+    try {
+      const params = new URLSearchParams();
+      if (search.trim()) params.set("search", search.trim());
+      const response = await fetch(`${API_URL}/admin/users/export?${params.toString()}`, {
+        headers: { Accept: "text/csv", Authorization: `Bearer ${token}` },
+      });
+
+      if (!response.ok) {
+        let result;
+        try {
+          result = await response.json();
+        } catch {
+          result = null;
+        }
+        throw new Error(result?.message || "The user sheet could not be downloaded.");
+      }
+
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const disposition = response.headers.get("content-disposition") || "";
+      const filename = disposition.match(/filename="?([^";]+)"?/i)?.[1] || "bluespace-users.csv";
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setExportingUsers(false);
+    }
+  }
+
   async function updateReport(report, status) {
     try {
       await request(`/admin/reports/${report.id}`, { method: "PATCH", body: { status } });
@@ -413,12 +575,25 @@ function AdminDashboard() {
             </label>
           )}
           {["Users", "Orders"].includes(tab) && (
-            <input aria-label={`Search ${tab.toLowerCase()}`} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder={`Search ${tab.toLowerCase()}…`} className="w-full max-w-sm rounded-lg border border-slate-300 bg-white px-3 py-2" />
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              <input aria-label={`Search ${tab.toLowerCase()}`} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder={`Search ${tab.toLowerCase()}…`} className="w-full max-w-sm rounded-lg border border-slate-300 bg-white px-3 py-2" />
+              {tab === "Users" && (
+                <button
+                  type="button"
+                  onClick={downloadUsers}
+                  disabled={exportingUsers}
+                  className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <Download size={16} />
+                  {exportingUsers ? "Preparing…" : "Download sheet"}
+                </button>
+              )}
+            </div>
           )}
         </div>
 
         {error && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-        {loading && <p className="mb-4 text-sm text-slate-500">Loading…</p>}
+        {loading && <AdminDashboardSkeleton tab={tab} />}
         {!loading && tab === "Overview" && data && (
           <div className="space-y-6">
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -464,11 +639,15 @@ function AdminDashboard() {
 
         {!loading && tab === "Users" && data && (
           <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <table className="min-w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="p-3">Account</th><th className="p-3">Role / Status</th><th className="p-3">Orders</th><th className="p-3">Seller verification</th><th className="p-3">Actions</th></tr></thead>
+            <table className="min-w-[1100px] text-left text-sm">
+              <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="p-3">Name</th><th className="p-3">Business name</th><th className="p-3">Email</th><th className="p-3">Phone</th><th className="p-3">Store</th><th className="p-3">Role / Status</th><th className="p-3">Orders</th><th className="p-3">Seller verification</th><th className="p-3">Actions</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {data.data.map((user) => <tr key={user.id}>
-                  <td className="p-3"><p className="font-semibold">{user.first_name} {user.last_name}</p><p className="text-xs text-slate-500">{user.business_name} · {user.email} · {user.phone_number}</p></td>
+                  <td className="p-3 font-semibold">{user.first_name} {user.last_name}</td>
+                  <td className="p-3">{user.business_name || "—"}</td>
+                  <td className="p-3">{user.email || "—"}</td>
+                  <td className="p-3">{user.phone_number || "—"}</td>
+                  <td className="p-3">{user.role === "SELLER" && user.link ? <a href={`${window.location.origin}/store/${encodeURIComponent(user.link)}`} target="_blank" rel="noopener noreferrer" className="font-medium text-blue-700 hover:underline">Open store</a> : "—"}</td>
                   <td className="p-3">{user.role}<p className={user.suspended_at ? "text-red-700" : "text-emerald-700"}>{user.suspended_at ? "Suspended" : "Active"}</p></td>
                   <td className="p-3">{user.orders_count}</td>
                   <td className="p-3">{user.role === "SELLER" ? (user.id_verified ? "Verified" : "Not verified") : "—"}</td>
@@ -477,7 +656,7 @@ function AdminDashboard() {
                     {["OWNER", "ADMIN"].includes(admin.role) && !user.admin_account && <><input aria-label={`Suspension reason for ${user.email}`} value={suspendReasons[user.id] || ""} onChange={(event) => setSuspendReasons({ ...suspendReasons, [user.id]: event.target.value })} placeholder="Reason if suspending" className="w-full rounded border border-slate-300 px-2 py-1 text-xs" /><button onClick={() => changeUser(user, !user.suspended_at)} className={`rounded px-2 py-1 text-xs font-semibold ${user.suspended_at ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}`}>{user.suspended_at ? "Reinstate" : "Suspend"}</button></>}
                   </td>
                 </tr>)}
-                {!data.data.length && <tr><td className="p-5 text-slate-500" colSpan="5">No accounts found.</td></tr>}
+                {!data.data.length && <tr><td className="p-5 text-slate-500" colSpan="9">No accounts found.</td></tr>}
               </tbody>
             </table>
           </div>
