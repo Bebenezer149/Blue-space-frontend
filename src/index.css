@@ -11,12 +11,6 @@ html {
   font-family: var(--font-sans);
 }
 
-@media (max-width: 767px) {
-  #root.has-seller-bottom-nav {
-    padding-bottom: calc(5.25rem + env(safe-area-inset-bottom));
-  }
-}
-
 /* Shared card treatment: a calm, layered surface inspired by finance dashboards,
    but tailored to Blue Space's midnight-and-cobalt brand palette. */
 .surface-card {

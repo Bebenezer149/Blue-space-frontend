@@ -3,7 +3,12 @@ import { Link } from "react-router-dom";
 import AuthModal from "../Components/AuthModal";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import HeroVideo from "../assets/herovideo.mp4";
+import HowItWorksVideo from "../assets/iPhone-14-PRO-blue-space-gh.vercel.app-41ed262k5-b7_c.webm";
 import cart from "../assets/buying.jpg";
+import anass from "../assets/anass.jpeg";
+import cecil from "../assets/cecil-ofori.jpeg";
+import eben from "../assets/eben.jpeg";
+import stephen from "../assets/Stephen.jpeg"
 import {
   HiMenu,
   HiX,
@@ -15,14 +20,10 @@ import {
   HiOutlineGlobe,
   HiOutlineCreditCard,
   HiOutlineCheckCircle,
-  HiOutlinePhone,
+HiOutlinePhone,
   HiOutlineMail,
   HiOutlineUserGroup,
   HiOutlineSparkles,
-  HiOutlineGift,
-  HiOutlineShare,
-  HiOutlineLocationMarker,
-  HiOutlineShieldCheck,
 } from "react-icons/hi";
 
 import {
@@ -53,6 +54,29 @@ const steps = [
     icon: HiOutlineChartBar,
     title: "Track & Grow",
     text: "Receive orders, manage deliveries and watch your sales grow with simple analytics. You are always in control.",
+  },
+];
+
+const team = [
+  {
+    name: "Cecil Ofori",
+    role: "Chief Executive Officer",
+    img: cecil,
+  },
+  {
+    name: "Baidoo Ebenezer",
+    role: "Chief Technology Officer",
+    img: eben,
+  },
+   {
+    name: "Stephen Amoateng",
+    role: "Chief Operations Officer",
+    img: stephen,
+  },
+  {
+    name: "Anas Abdallah",
+    role: "Chief Customer Relations Officer",
+    img: anass,
   },
 ];
 
@@ -123,8 +147,7 @@ function Landing({ authMode }) {
   const navItems = [
     { href: "#how", label: "How It Works" },
     { href: "#features", label: "Features" },
-    { href: "#buy-for-me", label: "Buy for me" },
-    { href: "#payments", label: "Payments" },
+    { href: "#team", label: "Our Team" },
     { href: "#contact", label: "Contact" },
   ];
 
@@ -358,6 +381,45 @@ function Landing({ authMode }) {
         </div>
       </section>
 
+      <section
+        aria-labelledby="walkthrough-heading"
+        className="bg-slate-50 py-16 lg:py-24"
+      >
+        <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12 lg:px-8">
+          <div className="max-w-lg">
+            <span className="mb-4 inline-flex rounded-full bg-blue-100 px-3 py-1 text-sm font-semibold text-blue-700">
+              A closer look
+            </span>
+            <h2
+              id="walkthrough-heading"
+              className="mb-4 text-2xl font-bold text-gray-900 sm:text-3xl"
+            >
+              See Blue Space in action
+            </h2>
+            <p className="leading-relaxed text-gray-500">
+              Take a quick tour of the experience and see how simple it is to
+              bring your business online.
+            </p>
+          </div>
+
+          <div className="overflow-hidden rounded-3xl bg-blue-600 p-1.5 shadow-2xl ring-1 ring-blue-700/20">
+            <video
+              className="mx-auto block max-h-[32rem] w-full rounded-2xl object-contain"
+              autoPlay
+              controls
+              loop
+              muted
+              playsInline
+              preload="metadata"
+              aria-label="Blue Space walkthrough"
+            >
+              <source src={HowItWorksVideo} type="video/webm" />
+              Your browser does not support the video tag.
+            </video>
+          </div>
+        </div>
+      </section>
+
 {/* Why Choose Us / Features hero */}
       <section id="features" className="py-16 lg:py-24 bg-slate-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -431,195 +493,39 @@ function Landing({ authMode }) {
         </div>
       </section>
 
-{/* Buy for me feature */}
-      <section id="buy-for-me" className="overflow-hidden bg-slate-950 py-16 text-white lg:py-24">
-        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8">
-          <motion.div
-            className="relative z-10"
-            initial={reduceMotion ? false : { opacity: 0, x: -24 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true, amount: 0.3 }}
-            transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <span className="mb-5 inline-flex items-center gap-2 rounded-full border border-blue-300/20 bg-blue-400/10 px-4 py-2 text-sm font-semibold text-blue-200">
-              <HiOutlineGift className="h-4 w-4" />
-              A little help goes a long way
-            </span>
-            <h2 className="max-w-xl text-3xl font-bold leading-tight sm:text-4xl lg:text-5xl">
-              Love the cart. Let someone else{" "}
-              <span className="text-blue-400">pick up the tab.</span>
-            </h2>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
-              With Buy for me, share your order with someone you trust. They can
-              pay securely with Mobile Money, while your items are delivered
-              straight to you.
-            </p>
-
-            <div className="mt-9 space-y-5">
-              {[
-                {
-                  icon: HiOutlineShoppingBag,
-                  title: "Fill your cart",
-                  text: "Choose what you want from any Blue Space store.",
-                },
-                {
-                  icon: HiOutlineShare,
-                  title: "Share your request",
-                  text: "Add delivery details and a note, then send your personal link.",
-                },
-                {
-                  icon: HiOutlineCreditCard,
-                  title: "They pay, you get it",
-                  text: "Your supporter checks out with MoMo and the order comes to you.",
-                },
-              ].map((step, index) => (
-                <motion.div
-                  key={step.title}
-                  className="flex items-start gap-4"
-                  initial={reduceMotion ? false : { opacity: 0, y: 16 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.5 }}
-                  transition={{ duration: 0.45, delay: index * 0.1 }}
-                >
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-blue-300 ring-1 ring-inset ring-white/10">
-                    <step.icon className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-white">{step.title}</h3>
-                    <p className="mt-1 text-sm leading-relaxed text-slate-400">{step.text}</p>
-                  </div>
-                </motion.div>
-              ))}
-            </div>
-
-            <motion.a
-              href="#how"
-              className="mt-9 inline-flex items-center gap-2 rounded-full bg-blue-500 px-6 py-3 font-semibold text-white shadow-lg shadow-blue-950/30 transition-colors hover:bg-blue-400"
-              whileHover={reduceMotion ? undefined : { y: -3, scale: 1.02 }}
-              whileTap={reduceMotion ? undefined : { scale: 0.97 }}
-            >
-              See how Blue Space works
-              <HiOutlineArrowRight className="h-5 w-5" />
-            </motion.a>
-          </motion.div>
-
-          <motion.div
-            className="relative z-10 mx-auto min-w-0 w-full max-w-md"
-            initial={reduceMotion ? false : { opacity: 0, y: 24, rotate: 2 }}
-            whileInView={{ opacity: 1, y: 0, rotate: 0 }}
-            viewport={{ once: true, amount: 0.3 }}
-            transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <div className="relative min-w-0 overflow-hidden rounded-3xl border border-white/10 bg-white p-4 text-slate-900 shadow-2xl shadow-black/30 sm:rounded-[2rem] sm:p-7">
-              <div className="flex min-w-0 items-center justify-between gap-3 border-b border-slate-100 pb-4 sm:pb-5">
-                <div>
-                  <p className="text-sm font-bold">A little help?</p>
-                  <p className="mt-1 text-xs text-slate-500">Your shared order is ready</p>
-                </div>
-                <motion.span
-                  className="grid h-11 w-11 place-items-center rounded-2xl bg-blue-50 text-blue-600"
-                  animate={reduceMotion ? undefined : { rotate: [0, -8, 8, 0] }}
-                  transition={{ duration: 4, repeat: Infinity, repeatDelay: 1.5 }}
-                >
-                  <HiOutlineGift className="h-6 w-6" />
-                </motion.span>
-              </div>
-
-              <div className="space-y-3 py-4 sm:space-y-4 sm:py-5">
-                <div className="flex min-w-0 items-center gap-3 rounded-2xl bg-slate-50 p-3 sm:p-4">
-                  <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white text-blue-600 shadow-sm">
-                    <HiOutlineShare className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold">Your personal link</p>
-                    <p className="mt-1 truncate text-xs text-slate-500">bluespace.store/buy-for-me/...</p>
-                  </div>
-                  <HiOutlineCheckCircle className="h-5 w-5 shrink-0 text-emerald-500" />
-                </div>
-
-                <div className="min-w-0 rounded-2xl border border-slate-100 p-3 sm:p-4">
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm font-semibold">Order summary</p>
-                    <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700">3 items</span>
-                  </div>
-                  <div className="mt-4 space-y-3">
-                    {[
-                      ["Everyday essentials", "GH₵ 120.00"],
-                      ["Delivery", "Calculated at checkout"],
-                    ].map(([label, amount]) => (
-                      <div key={label} className="flex min-w-0 justify-between gap-3 text-xs">
-                        <span className="min-w-0 text-slate-500">{label}</span>
-                        <span className="max-w-[58%] text-right font-medium text-slate-700">{amount}</span>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-slate-100 pt-4">
-                    <span className="text-sm font-semibold">Your supporter pays</span>
-                    <span className="text-base font-bold text-blue-700 sm:text-lg">with MoMo</span>
-                  </div>
-                </div>
-
-                <div className="flex min-w-0 items-center gap-3 rounded-2xl bg-blue-50 p-3 sm:p-4">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-blue-600">
-                    <HiOutlineLocationMarker className="h-5 w-5" />
-                  </span>
-                  <p className="text-xs leading-relaxed text-blue-900">
-                    <span className="font-semibold">Delivered to you.</span>{" "}
-                    Your supporter pays; your delivery details stay on the order.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 border-t border-slate-100 pt-4 text-xs text-slate-500">
-                <HiOutlineCheckCircle className="h-4 w-4 text-emerald-500" />
-                A simple way to share the love
-              </div>
-            </div>
-          </motion.div>
-        </div>
-      </section>
-
-{/* Payment reliability */}
-      <section id="payments" className="bg-slate-50 py-16 lg:py-24">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <SectionHeading
-            title="Payments designed for peace of mind"
-            subtitle="Clear checkout, trusted payment options, and updates that help you know where your order stands."
+{/* Our Team hero */}
+      <section id="team" className="py-16 lg:py-24 bg-slate-50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+<SectionHeading
+            title="Our Team"
+            subtitle="Meet the people behind Blue Space and what drives us."
           />
 
-          <div className="grid gap-5 md:grid-cols-3">
-            {[
-              {
-                icon: HiOutlineCreditCard,
-                title: "Secure MoMo checkout",
-                text: "Pay through Blue Space checkout, with your payment connected to the order you placed.",
-              },
-              {
-                icon: HiOutlineShieldCheck,
-                title: "Funds released after delivery",
-                text: "For Mobile Money orders, payment is held until your package arrives and you confirm delivery.",
-              },
-              {
-                icon: HiOutlineCheckCircle,
-                title: "Pay on Delivery when available",
-                text: "Some eligible stores and orders let you pay the seller at handoff. If available, you'll see it at checkout.",
-              },
-            ].map((item, index) => (
-              <motion.article
-                key={item.title}
-                className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7"
-                initial={reduceMotion ? false : { opacity: 0, y: 20 }}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-4xl mx-auto">
+            {team.map((m, idx) => (
+              <motion.div
+                key={m.name}
+                className="bg-white border border-gray-200 rounded-3xl p-6 text-center hover:shadow-lg transition-shadow duration-300"
+                initial={reduceMotion ? false : { opacity: 0, y: 22 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.25 }}
-                whileHover={reduceMotion ? undefined : { y: -5 }}
-                transition={{ duration: 0.5, delay: index * 0.08, ease: [0.22, 1, 0.36, 1] }}
+                whileHover={reduceMotion ? undefined : { y: -6 }}
+                transition={{ duration: 0.5, delay: idx * 0.08, ease: [0.22, 1, 0.36, 1] }}
               >
-                <span className="mb-5 grid h-12 w-12 place-items-center rounded-2xl bg-blue-50 text-blue-600">
-                  <item.icon className="h-6 w-6" />
-                </span>
-                <h3 className="text-lg font-bold text-slate-900">{item.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-500">{item.text}</p>
-              </motion.article>
+                <motion.div
+                  className="h-28 w-28 rounded-full overflow-hidden mx-auto mb-5 border-4 border-blue-100"
+                  whileHover={reduceMotion ? undefined : { scale: 1.08, rotate: 4 }}
+                  transition={{ duration: 0.25 }}
+                >
+                  <img
+                    src={m.img}
+                    alt={m.name}
+                    className="h-full w-full object-cover"
+                  />
+                </motion.div>
+                <h3 className="text-lg font-bold text-gray-900">{m.name}</h3>
+                <p className="text-sm text-blue-600 font-medium">{m.role}</p>
+              </motion.div>
             ))}
           </div>
         </div>
@@ -744,8 +650,7 @@ function Landing({ authMode }) {
               <ul className="space-y-2.5 text-sm">
                 <li><a href="#how" className="hover:text-white transition-colors">How It Works</a></li>
                 <li><a href="#features" className="hover:text-white transition-colors">Features</a></li>
-                <li><a href="#buy-for-me" className="hover:text-white transition-colors">Buy for me</a></li>
-                <li><a href="#payments" className="hover:text-white transition-colors">Payments</a></li>
+                <li><a href="#team" className="hover:text-white transition-colors">Our Team</a></li>
               </ul>
             </div>
 
