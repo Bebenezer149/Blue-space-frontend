@@ -555,6 +555,16 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName, storeData }) =
                       <div>
                         <p className="text-sm font-semibold text-slate-900">Signed in as {customer}</p>
                         <p className="mt-1 text-xs text-slate-600">Your phone and orders are saved to your buyer account.</p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenCart(false);
+                            window.location.assign("/my-orders");
+                          }}
+                          className="mt-2 text-xs font-semibold text-blue-700 hover:underline"
+                        >
+                          View past orders
+                        </button>
                       </div>
                       <button
                         type="button"

@@ -3,12 +3,11 @@ import {
   CalendarDays,
   Check,
   MessageCircle,
-  MapPin,
   PackageCheck,
   ShieldCheck,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { toast } from "../toast";
 import { API_URL } from "../config";
 import RateSellerCard from "../Components/RateSellerCard";
@@ -16,6 +15,7 @@ import ProductReviewCard from "../Components/ProductReviewCard";
 
 function OrderConfirmation() {
   const { token } = useParams();
+  const location = useLocation();
   const [order, setOrder] = useState(null);
   const [existingReview, setExistingReview] = useState(null);
   const [productReviews, setProductReviews] = useState({});
@@ -83,11 +83,13 @@ function OrderConfirmation() {
 
     setIsConfirming(true);
     try {
+      const buyerToken = localStorage.getItem("token");
       const response = await fetch(`${API_URL}/delivered`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
+          ...(buyerToken ? { Authorization: `Bearer ${buyerToken}` } : {}),
         },
         body: JSON.stringify({ token, status: "DELIVERED" }),
       });
@@ -175,7 +177,7 @@ function OrderConfirmation() {
               </span>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3">
               <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4">
                 <p className="flex items-center gap-2 text-xs font-medium text-slate-500">
                   <CalendarDays size={15} />
@@ -185,15 +187,6 @@ function OrderConfirmation() {
                   {order?.created_at
                     ? new Date(order.created_at).toLocaleDateString()
                     : "—"}
-                </p>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4">
-                <p className="flex items-center gap-2 text-xs font-medium text-slate-500">
-                  <MapPin size={15} />
-                  Delivery location
-                </p>
-                <p className="mt-2 text-sm font-semibold text-slate-800">
-                  {order?.delivery_to || "Not specified"}
                 </p>
               </div>
             </div>
@@ -256,6 +249,7 @@ function OrderConfirmation() {
                 onClick={markAsDelivered}
                 disabled={
                   !token ||
+                  localStorage.getItem("role") !== "BUYER" ||
                   isLoading ||
                   isConfirming ||
                   Boolean(loadError) ||
@@ -267,6 +261,11 @@ function OrderConfirmation() {
                 <Check size={17} />
                 {isConfirming ? "Confirming…" : "Mark as delivered"}
               </button>
+              {localStorage.getItem("role") !== "BUYER" && order?.status !== "DELIVERED" && (
+                <p className="mt-3 text-center text-sm text-slate-500">
+                  Sign in to your buyer account to confirm delivery. <Link to="/buyer-login" state={{ from: location }} className="font-semibold text-blue-700 hover:underline">Sign in</Link>
+                </p>
+              )}
               <p className="mt-3 text-center text-xs leading-5 text-slate-400">
                 Your confirmation lets the seller know your package has arrived.
               </p>
@@ -287,19 +286,27 @@ function OrderConfirmation() {
 
         {order?.status === "DELIVERED" && (
           <>
-            <RateSellerCard token={token} store={store} existingReview={existingReview} />
-            {Array.isArray(order.items) && order.items.length > 0 && (
-              <section className="mt-6 space-y-3">
-                <h2 className="text-lg font-semibold text-slate-900">Rate your products</h2>
-                {order.items.map((item, index) => (
-                  <ProductReviewCard
-                    key={item.id || item.product_id || index}
-                    token={token}
-                    item={item}
-                    existingReview={productReviews[item.id] || null}
-                  />
-                ))}
-              </section>
+            {localStorage.getItem("role") === "BUYER" ? (
+              <>
+                <RateSellerCard token={token} store={store} existingReview={existingReview} />
+                {Array.isArray(order.items) && order.items.length > 0 && (
+                  <section className="mt-6 space-y-3">
+                    <h2 className="text-lg font-semibold text-slate-900">Rate your products</h2>
+                    {order.items.map((item, index) => (
+                      <ProductReviewCard
+                        key={item.id || index}
+                        token={token}
+                        item={item}
+                        existingReview={productReviews[item.id] || null}
+                      />
+                    ))}
+                  </section>
+                )}
+              </>
+            ) : (
+              <p className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 text-center text-sm text-slate-600">
+                Sign in to your buyer account to leave or update a review. <Link to="/buyer-login" state={{ from: location }} className="font-semibold text-blue-700 hover:underline">Sign in</Link>
+              </p>
             )}
           </>
         )}

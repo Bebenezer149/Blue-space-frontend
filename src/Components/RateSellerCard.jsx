@@ -30,7 +30,11 @@ function RateSellerCard({ token, store, existingReview }) {
     try {
       const response = await fetch(`${API_URL}/reviews`, {
         method: "POST",
-        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
+        },
         body: JSON.stringify({ token, rating, comment: comment.trim() }),
       });
       const result = await response.json().catch(() => null);

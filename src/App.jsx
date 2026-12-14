@@ -21,6 +21,8 @@ import ProductPage from "./Pages/ProductPage";
 import OrderManager from "./Pages/OrderManager";
 import ViewOrder from "./Pages/ViewOrder";
 import OrderConfirmation from "./Pages/OrderConfirmation";
+import BuyerOrders from "./Pages/BuyerOrders";
+import BuyerLogin from "./Pages/BuyerLogin";
 import Store from "./Pages/Store";
 import ProtectedRoute from "./Components/ProtectedRoute";
 import ToastViewport from "./Components/ToastViewport";
@@ -154,6 +156,7 @@ function App() {
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Landing authMode="login" />} />
+        <Route path="/buyer-login" element={<BuyerLogin />} />
         <Route path="/marketplace" element={<Marketplace />} />
 
         <Route path="/register" element={<Landing authMode="register" />} />
@@ -231,6 +234,14 @@ function App() {
         <Route path="/success" element={<SuccessPage />} />
         {/* <Route path="/order-confirmation" element={<OrderConfirmation />} /> */}
         <Route path="/confirm-order/:token" element={<OrderConfirmation />} />
+        <Route
+          path="/my-orders"
+          element={
+            <ProtectedRoute role="BUYER" loginTo="/buyer-login">
+              <BuyerOrders />
+            </ProtectedRoute>
+          }
+        />
         {adminDashboardPath && <Route path={`/${adminDashboardPath}`} element={<AdminDashboard />} />}
         
       </Routes>

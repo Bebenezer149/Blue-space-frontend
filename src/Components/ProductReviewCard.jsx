@@ -25,7 +25,11 @@ function ProductReviewCard({ token, item, existingReview }) {
     try {
       const response = await fetch(`${API_URL}/product-reviews`, {
         method: "POST",
-        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
+        },
         body: JSON.stringify({ token, order_item_id: item.id, rating, comment: comment.trim() }),
       });
       const result = await response.json().catch(() => null);
