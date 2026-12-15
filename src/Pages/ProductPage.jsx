@@ -9,6 +9,7 @@ import {
   Pencil,
   Plus,
   Search,
+  Store,
   Tag,
   Trash2,
   X,
@@ -138,6 +139,15 @@ function ProductPage({ addOpen = false }) {
   // Load the current vendor's products on mount.
   useEffect(() => {
     fetchProducts();
+  }, [fetchProducts]);
+
+  useEffect(() => {
+    const interval = window.setInterval(fetchProducts, 30000);
+    window.addEventListener("focus", fetchProducts);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", fetchProducts);
+    };
   }, [fetchProducts]);
 
   function DeleteProduct(id) {
@@ -274,12 +284,20 @@ function ProductPage({ addOpen = false }) {
               {stockCounts.out > 0 && ` · ${stockCounts.out} out of stock`}
             </p>
           </div>
-          <Link
-            to="/add-products"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700"
-          >
-            <Plus size={18} /> Add product
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              to="/stock-up"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 transition hover:border-blue-300 hover:bg-blue-100"
+            >
+              <Store size={17} /> Stock Up marketplace
+            </Link>
+            <Link
+              to="/add-products"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700"
+            >
+              <Plus size={18} /> Add product
+            </Link>
+          </div>
         </div>
 
         <section className="surface-card overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm animate-fade-in-up">

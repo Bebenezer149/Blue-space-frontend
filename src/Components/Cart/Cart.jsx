@@ -251,7 +251,8 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName, storeData }) =
           delivery_to: deliveryTo.trim(),
           additional_notes: notes.trim(),
           payment_method: checkoutPaymentMethod,
-          items: cart.map((item) => ({ product_id: item.id, quantity: item.quantity })),
+          store_id: storeData?.store_id,
+          items: cart.map((item) => ({ product_id: item.id, quantity: item.quantity, ...(item.reseller_listing_id ? { reseller_listing_id: item.reseller_listing_id } : {}) })),
         }),
       });
       setCart([]);
@@ -296,7 +297,7 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName, storeData }) =
           delivery_to: deliveryTo.trim(),
           additional_notes: notes.trim(),
           message: message.trim(),
-          items: cart.map((item) => ({ product_id: item.id, quantity: item.quantity })),
+          items: cart.map((item) => ({ product_id: item.id, quantity: item.quantity, ...(item.reseller_listing_id ? { reseller_listing_id: item.reseller_listing_id } : {}) })),
         }),
       });
       const result = await response.json().catch(() => null);

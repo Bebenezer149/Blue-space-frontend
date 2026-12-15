@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import Header from "../Components/Header";
 import StoreBrandingCard from "../Components/StoreBrandingCard";
+import BusinessDetailsCard from "../Components/BusinessDetailsCard";
 import EditProfileModal from "./EditProfileModal";
 import { API_URL } from "../config";
 
@@ -80,6 +81,7 @@ function Profile() {
         ) : (
           <div className="space-y-6">
           <StoreBrandingCard user={userData} onUpdated={updateUser} />
+          {userData.role !== "BUYER" && <BusinessDetailsCard user={userData} onUpdated={updateUser} />}
 
           <div className="surface-card bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8">
           <div className="mb-6">
@@ -95,6 +97,19 @@ function Profile() {
               </p>
               <p className="text-base text-gray-800">{fullName}</p>
             </div>
+
+            {userData.role !== "BUYER" && (
+              <>
+                <div>
+                  <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-400">Type of Shop</p>
+                  <p className="text-base text-gray-800">{userData.store_type === "ENTERPRISE" ? "Enterprise" : "Micro Store"}</p>
+                </div>
+                <div>
+                  <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-400">Business Location</p>
+                  <p className="text-base text-gray-800">{userData.business_location || "Not set"}</p>
+                </div>
+              </>
+            )}
 
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-gray-400 mb-1">

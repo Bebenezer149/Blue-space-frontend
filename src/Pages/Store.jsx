@@ -101,10 +101,18 @@ function Store() {
         setProducts(res.products || []);
         const store = {
           ...(res.store || {}),
+          store_id: res.store_id,
           cod_available: Boolean(res.cod_available),
         };
         setStoreData(store);
         setBusinessName(res.business_name || store?.business_name || "");
+        setStoreData((current) => ({
+          ...current,
+          store_type: res.store_type || "MICRO_STORE",
+          business_location: res.business_location || "",
+          business_latitude: res.business_latitude || null,
+          business_longitude: res.business_longitude || null,
+        }));
         setPhone(res.phone_number || store?.phone_number || "");
         setEmail(res.email || store?.email || "");
         setProfilePicture(res.profile_picture || store?.profile_picture || store?.logo || null);
@@ -120,6 +128,31 @@ function Store() {
     // Arriving from another page (e.g. the marketplace) should start at the top of the store.
     window.scrollTo(0, 0);
     trackStoreEvent(slug, "store_view");
+  }, [slug]);
+
+  // Reseller listings share enterprise inventory, so refresh public stock and prices while shoppers browse.
+  useEffect(() => {
+    let active = true;
+    const refreshInventory = () => {
+      fetch(`${API_URL}/show-products?link=${encodeURIComponent(slug)}`, { headers: { Accept: "application/json" } })
+        .then((response) => response.json())
+        .then((response) => {
+          if (!active || !Array.isArray(response.products)) return;
+          setProducts(response.products);
+          setCart((current) => current.map((item) => {
+            const latest = response.products.find((product) => product.id === item.id);
+            return latest ? { ...item, price: latest.price, quantity: Math.min(item.quantity, Number(latest.quantity) || 0) } : item;
+          }).filter((item) => item.quantity > 0));
+        })
+        .catch(() => {});
+    };
+    const interval = window.setInterval(refreshInventory, 30000);
+    window.addEventListener("focus", refreshInventory);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshInventory);
+    };
   }, [slug]);
 
   function openProductDetails(product) {
@@ -285,6 +318,15 @@ function Store() {
                     {availableCount !== products.length && ` · ${availableCount} available`}
                     {" · "}Secure checkout with Mobile Money
                   </p>
+                  {(storeData?.store_type || storeData?.business_location) && (
+                    <p className="mt-1 text-xs text-white/75">
+                      {storeData?.store_type === "ENTERPRISE" ? "Enterprise" : "Micro Store"}
+                      {storeData?.business_location && ` · ${storeData.business_location}`}
+                      {storeData?.business_latitude && storeData?.business_longitude && (
+                        <> · <a className="underline underline-offset-2" href={`https://www.google.com/maps?q=${storeData.business_latitude},${storeData.business_longitude}`} target="_blank" rel="noreferrer">Directions</a></>
+                      )}
+                    </p>
+                  )}
                 </div>
               </div>
 

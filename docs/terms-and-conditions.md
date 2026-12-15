@@ -49,6 +49,8 @@ For completed Pay on Delivery orders, the seller owes a separate 3% commission o
 
 Once delivery or completion is confirmed or the 48-hour delivery review window passes without complaint, cleared earnings may be withdrawn from GH₵5.00 and above at any time.
 
+Blue Space deducts a 1.5% withdrawal service fee from each seller payout. This is separate from any Moolre transfer fee.
+
 Moolre outbound transfer fees apply at 1%, with a minimum of GH₵0.50 and a maximum of GH₵10.00. The published Thursday batch payout is optional advice rather than a withdrawal deadline. Thursday is an initiation date, and receipt depends on Moolre, telecoms, holidays, and accurate recipient details.
 
 Only the amount of an actively disputed order may be held. Written notice and a review date must accompany such a hold where permitted by law and provider rules.

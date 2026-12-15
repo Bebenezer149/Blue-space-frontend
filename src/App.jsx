@@ -31,6 +31,7 @@ import SEO from "./Components/SEO";
 import TermsAndConditions from "./Pages/TermsAndConditions";
 import PrivacyPolicy from "./Pages/PrivacyPolicy";
 import AdminDashboard from "./Pages/AdminDashboard";
+import StockUp from "./Pages/StockUp";
 import { API_URL } from "./config";
 import { getVisitorId } from "./storeTracking";
 
@@ -173,6 +174,14 @@ function App() {
           element={
             <ProtectedRoute>
               <ProductPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/stock-up"
+          element={
+            <ProtectedRoute role="SELLER">
+              <StockUp />
             </ProtectedRoute>
           }
         />

@@ -288,6 +288,10 @@ function WithdrawalModal({
               </p>
             </div>
           </div>
+          <div className="mt-3 rounded-xl bg-slate-50 px-3.5 py-3 text-sm">
+            <div className="flex justify-between gap-3 text-slate-600"><span>Blue Space withdrawal fee (1.5%)</span><span>GH₵ {(Math.round(Number(amountToWithdraw) * 0.015 * 100) / 100).toFixed(2)}</span></div>
+            <div className="mt-1.5 flex justify-between gap-3 font-semibold text-slate-900"><span>Estimated transfer</span><span>GH₵ {(Number(amountToWithdraw) - Math.round(Number(amountToWithdraw) * 0.015 * 100) / 100).toFixed(2)}</span></div>
+          </div>
 
           <div className="mt-6 rounded-2xl border border-blue-100 bg-blue-50/70 p-4 sm:p-5">
             {isVerifying ? (
