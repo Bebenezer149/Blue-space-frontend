@@ -27,6 +27,24 @@ html {
   }
 }
 
+.stock-up-loader-background {
+  position: relative;
+  isolation: isolate;
+}
+
+.stock-up-loader-background::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgb(100 116 139 / 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(100 116 139 / 0.12) 1px, transparent 1px);
+  background-size: 32px 32px;
+  content: "";
+  mask-image: radial-gradient(ellipse at center, #000 0%, transparent 78%);
+  pointer-events: none;
+}
+
 /* Shared card treatment: a calm, layered surface inspired by finance dashboards,
    but tailored to Blue Space's midnight-and-cobalt brand palette. */
 .surface-card {

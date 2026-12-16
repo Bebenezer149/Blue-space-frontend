@@ -312,7 +312,7 @@ function StockUp() {
 
   if (isInitialLoading) {
     return (
-      <main className="grid min-h-screen place-items-center bg-slate-50" aria-label="Loading Stock Up">
+      <main className="stock-up-loader-background grid min-h-screen place-items-center bg-slate-50" aria-label="Loading Stock Up">
         <svg viewBox="0 0 64 90" className="h-24 w-16" aria-hidden="true">
           <path
             d="M37.5 7 9 45.5Q7 48 10 48h14q3 0 3 3v29q0 6 3 1l24-39q3-4-2-4H42q-3 0-3-3V9q0-4-1.5-2Z"
