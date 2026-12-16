@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Book, Check, ChevronLeft, ChevronRight, Dumbbell, Gem, Handbag, House, LoaderCircle, MapPin, Package, Pause, Play, RefreshCw, Search, Smartphone, Store, Utensils, X } from "lucide-react";
+import { ArrowRight, Book, Check, ChevronLeft, ChevronRight, Dumbbell, Gem, Handbag, House, LoaderCircle, MapPin, Package, RefreshCw, Search, Smartphone, Store, Utensils, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { apiFetch } from "../api";
 import { toast } from "../toast";
@@ -109,10 +109,6 @@ function StockUpCarousel({ enterprises, loading }) {
 
       {slides.length > 1 && (
         <div className="absolute bottom-4 right-4 z-20 flex items-center gap-2 sm:bottom-6 sm:right-6">
-          {!enterprises.length && <a href="https://www.pexels.com/" target="_blank" rel="noreferrer" className="mr-2 text-xs text-white/80 underline underline-offset-2">Images from Pexels</a>}
-          <button type="button" onClick={() => setPaused((value) => !value)} className="grid h-10 w-10 place-items-center rounded-full border border-white/60 bg-slate-950/30 text-white transition hover:bg-white hover:text-slate-950" aria-label={paused ? "Play carousel" : "Pause carousel"}>
-            {paused ? <Play size={16} /> : <Pause size={16} />}
-          </button>
           <button type="button" onClick={() => changeSlide(-1)} className="grid h-10 w-10 place-items-center rounded-full border border-white/60 bg-slate-950/30 text-white transition hover:bg-white hover:text-slate-950" aria-label="Previous slide">
             <ChevronLeft size={20} />
           </button>
@@ -433,11 +429,11 @@ function StockUp() {
                         </Link>
                       </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+                    <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3 sm:gap-4" aria-label={`${enterprise.business_name} products`}>
                       {enterprise.products.map((product) => {
                         const listing = listingByProduct[product.id];
                         return (
-                          <article key={product.id} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white transition duration-300 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg hover:shadow-slate-900/5">
+                          <article key={product.id} className="group w-40 shrink-0 snap-start overflow-hidden rounded-2xl border border-slate-200 bg-white transition duration-300 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg hover:shadow-slate-900/5 sm:w-48">
                             <Link to={`/store/${encodeURIComponent(enterprise.link)}`} aria-label={`View ${product.product_name} at ${enterprise.business_name}`} className="block aspect-[4/3] overflow-hidden bg-slate-100">
                               <img src={product.img} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
                             </Link>
