@@ -1,0 +1,14 @@
+
+Hope you enjoy your new logo, here are the people that
+made your beautiful logo happen :)
+font name: fibra-light
+font link: https://www.fontspring.com/fonts/los-andes-type/fibra/fibra-light
+font author: Los Andes Type
+font author site: https://losandestype.myportfolio.com/
+
+
+icon designer: undefined
+icon designer link: undefined
+        
+{"bg":"#0037F1","icon":"#A9FFF1","font":"#A9FFF1","slogan":"#bdffff"}
+      
