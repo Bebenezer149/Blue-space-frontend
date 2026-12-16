@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Book, Check, ChevronLeft, ChevronRight, Dumbbell, Gem, Handbag, House, LoaderCircle, MapPin, Package, Pause, Play, RefreshCw, Search, Smartphone, Store, Utensils, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { apiFetch } from "../api";
@@ -7,6 +7,7 @@ import stockUpLogo from "../assets/Stock Up-logo/vector/default-monochrome-blue.
 
 const money = (value) => `GH₵ ${Number(value || 0).toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const actionClass = "inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50";
+const INITIAL_LOADER_DURATION_MS = 3000;
 
 const categoryIcons = [
   { match: /fashion|clothing|apparel|wear/i, Icon: Handbag, color: "bg-purple-50 text-purple-600" },
@@ -145,12 +146,15 @@ function StockUp() {
   const [sortBy, setSortBy] = useState("featured");
   const [editingProduct, setEditingProduct] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const isInitialLoadingRef = useRef(true);
   const [busy, setBusy] = useState("");
 
   const isEnterprise = user?.role === "SELLER" && user?.store_type === "ENTERPRISE";
   const isMicroStore = user?.role === "SELLER" && user?.store_type === "MICRO_STORE";
 
   const load = useCallback(async () => {
+    const startedAt = Date.now();
     setLoading(true);
     try {
       const marketplace = await apiFetch("/stock-up/marketplace");
@@ -201,6 +205,14 @@ function StockUp() {
       toast.error(error.message || "Couldn't load Stock Up.");
     } finally {
       setLoading(false);
+      if (isInitialLoadingRef.current) {
+        const remainingTime = INITIAL_LOADER_DURATION_MS - (Date.now() - startedAt);
+        if (remainingTime > 0) {
+          await new Promise((resolve) => window.setTimeout(resolve, remainingTime));
+        }
+        isInitialLoadingRef.current = false;
+        setIsInitialLoading(false);
+      }
     }
   }, []);
 
@@ -297,6 +309,27 @@ function StockUp() {
     return { ...enterprise, products };
   }).filter((enterprise) => enterprise.products.length > 0), [category, enterprises, search, sortBy]);
   const filteredProductCount = filteredEnterprises.reduce((total, enterprise) => total + enterprise.products.length, 0);
+
+  if (isInitialLoading) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-slate-50" aria-label="Loading Stock Up">
+        <svg viewBox="0 0 64 90" className="h-24 w-16" aria-hidden="true">
+          <path
+            d="M37.5 7 9 45.5Q7 48 10 48h14q3 0 3 3v29q0 6 3 1l24-39q3-4-2-4H42q-3 0-3-3V9q0-4-1.5-2Z"
+            fill="none"
+            stroke="#0037F1"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            pathLength="1"
+            strokeDasharray="0.18 0.82"
+            className="stock-up-bolt-streak"
+          />
+        </svg>
+        <span className="sr-only" role="status">Loading Stock Up…</span>
+      </main>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-white text-slate-900">

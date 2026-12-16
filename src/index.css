@@ -11,6 +11,22 @@ html {
   font-family: var(--font-sans);
 }
 
+.stock-up-bolt-streak {
+  stroke-dashoffset: 0;
+  animation: stock-up-bolt-streak 1.4s linear infinite;
+}
+
+@keyframes stock-up-bolt-streak {
+  to { stroke-dashoffset: -1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stock-up-bolt-streak {
+    animation: none;
+    stroke-dasharray: 1 0;
+  }
+}
+
 /* Shared card treatment: a calm, layered surface inspired by finance dashboards,
    but tailored to Blue Space's midnight-and-cobalt brand palette. */
 .surface-card {
