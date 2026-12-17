@@ -50,6 +50,21 @@ html {
   margin: 0;
 }
 
+@page seller-flyer-a5 {
+  size: A5 portrait;
+  margin: 0;
+}
+
+@page seller-flyer-instagram {
+  size: 108mm 135mm;
+  margin: 0;
+}
+
+@page seller-flyer-story {
+  size: 90mm 160mm;
+  margin: 0;
+}
+
 @media print {
   body * {
     visibility: hidden !important;
@@ -94,6 +109,24 @@ html {
     margin: 0 !important;
     border-radius: 0 !important;
     box-shadow: none !important;
+  }
+
+  .flyer-print-sheet[data-format="a5"] {
+    page: seller-flyer-a5;
+    width: 148mm !important;
+    height: 210mm !important;
+  }
+
+  .flyer-print-sheet[data-format="instagram"] {
+    page: seller-flyer-instagram;
+    width: 108mm !important;
+    height: 135mm !important;
+  }
+
+  .flyer-print-sheet[data-format="story"] {
+    page: seller-flyer-story;
+    width: 90mm !important;
+    height: 160mm !important;
   }
 }
 
