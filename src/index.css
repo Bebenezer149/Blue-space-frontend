@@ -45,6 +45,58 @@ html {
   pointer-events: none;
 }
 
+@page seller-flyer {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  .flyer-print-sheet,
+  .flyer-print-sheet * {
+    visibility: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .flyer-print-controls {
+    display: none !important;
+  }
+
+  .flyer-print-overlay {
+    position: static !important;
+    display: block !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    background: transparent !important;
+  }
+
+  .flyer-print-dialog {
+    width: 210mm !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .flyer-print-sheet {
+    page: seller-flyer;
+    position: fixed !important;
+    inset: 0 !important;
+    width: 210mm !important;
+    height: 297mm !important;
+    max-width: none !important;
+    aspect-ratio: auto !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+}
+
 /* Shared card treatment: a calm, layered surface inspired by finance dashboards,
    but tailored to Blue Space's midnight-and-cobalt brand palette. */
 .surface-card {

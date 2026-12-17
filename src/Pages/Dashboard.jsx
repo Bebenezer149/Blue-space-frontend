@@ -9,6 +9,7 @@ import { API_URL } from "../config";
 import { toast } from "../toast";
 import { apiFetch } from "../api";
 import SellerReportForm from "../Components/SellerReportForm";
+import SellerFlyerGenerator from "../Components/SellerFlyerGenerator";
 
 const getDateKey = (date) =>
     `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -275,6 +276,8 @@ function Dashboard() {
                         </div>
                     )}
                 </div>
+
+                {slug && <SellerFlyerGenerator slug={slug} />}
 
                 {/* Stats Grid */}
                 <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 animate-stagger">
