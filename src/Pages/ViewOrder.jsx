@@ -76,13 +76,16 @@ function ViewOrder({ setIsOpen, orderDetails }) {
   }, [success, error]);
 
   function confirmStatus() {
+    const estimatedReadyTime = window.prompt("When will this order be ready for delivery? (Example: Today at 4:30 PM)");
+    if (!estimatedReadyTime?.trim()) return;
     setConfirmLoading(true);
     setSuccess(false);
     setError(false);
     
     const confirmedStatus = {
       id: orderDetails.id,
-      status: "CONFIRMED"
+      status: "CONFIRMED",
+      estimated_ready_time: estimatedReadyTime.trim(),
     };
     
     fetch(`${API_URL}/update-status?id=${orderDetails.id}`, {

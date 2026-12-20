@@ -186,6 +186,8 @@ function OrderManager() {
 
   async function confirmOrder(order) {
     if (confirmingId) return;
+    const estimatedReadyTime = window.prompt("When will this order be ready for delivery? (Example: Today at 4:30 PM)");
+    if (!estimatedReadyTime?.trim()) return;
     setConfirmingId(order.id);
     try {
       const response = await fetch(`${API_URL}/update-status?id=${order.id}`, {
@@ -195,7 +197,7 @@ function OrderManager() {
           Accept: "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ id: order.id, status: "CONFIRMED" }),
+        body: JSON.stringify({ id: order.id, status: "CONFIRMED", estimated_ready_time: estimatedReadyTime.trim() }),
       });
       const result = await response.json().catch(() => null);
       if (!response.ok) throw new Error(result?.message || "Failed to confirm the order");

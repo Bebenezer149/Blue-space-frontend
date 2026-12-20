@@ -1,4 +1,4 @@
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowUpDown,
@@ -86,6 +86,12 @@ function Store() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(12);
   const [help, setHelp] = useState(null); // { mode: "support" | "report", product? }
+  const [buyerChoice, setBuyerChoice] = useState(() => sessionStorage.getItem("bs_store_buyer_choice") || "");
+  const [showBuyerGate, setShowBuyerGate] = useState(() => !sessionStorage.getItem("bs_store_buyer_choice"));
+  const [guestOrders, setGuestOrders] = useState([]);
+  const [guestPhone, setGuestPhone] = useState(localStorage.getItem("bs_guest_phone") || "");
+  const [guestSecret, setGuestSecret] = useState(localStorage.getItem("bs_guest_order_secret") || "");
+  const [guestHistoryError, setGuestHistoryError] = useState("");
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -257,6 +263,25 @@ function Store() {
     : `Browse products and shop directly from this online store on Blue Space.`;
   const whatsapp = whatsappNumber(phone);
 
+  async function loadGuestHistory() {
+    setGuestHistoryError("");
+    try {
+      const response = await fetch(`${API_URL}/store/orders/guest-history`, {
+        method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ phone_number: guestPhone.trim(), guest_access_token: guestSecret }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(result?.message || "Unable to retrieve past orders.");
+      setGuestOrders(result.orders || []);
+    } catch (error) { setGuestHistoryError(error.message); }
+  }
+
+  function chooseStoreMode(mode) {
+    sessionStorage.setItem("bs_store_buyer_choice", mode);
+    setBuyerChoice(mode);
+    setShowBuyerGate(false);
+  }
+
   const avatar = (size) => (
     <div className={`${size} shrink-0 overflow-hidden rounded-2xl bg-white shadow-lg ring-4 ring-white`}>
       {showProfilePicture ? (
@@ -277,6 +302,21 @@ function Store() {
   return (
     <div className="min-h-screen bg-slate-50 pb-24 sm:pb-0">
       <SEO title={storeTitle} description={storeDescription} image={banner || profilePicture || undefined} />
+
+      {showBuyerGate && (
+        <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/60 p-4" role="dialog" aria-modal="true" aria-labelledby="store-welcome-title">
+          <section className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl sm:p-8">
+            <p className="text-sm font-semibold text-blue-700">Welcome to {businessName || "this store"}</p>
+            <h2 id="store-welcome-title" className="mt-2 text-2xl font-bold text-slate-900">How would you like to shop?</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-600">Sign in to see account orders, or continue as a guest. You can browse and check out either way.</p>
+            <div className="mt-6 grid gap-3">
+              <button type="button" onClick={() => { sessionStorage.setItem("bs_store_buyer_choice", "signin"); window.location.assign(`/buyer-login?return=${encodeURIComponent(window.location.pathname)}`); }} className="h-11 rounded-xl bg-blue-600 font-semibold text-white hover:bg-blue-700">Sign in</button>
+              <button type="button" onClick={() => chooseStoreMode("guest")} className="h-11 rounded-xl border border-slate-300 font-semibold text-slate-700 hover:bg-slate-50">Continue as guest</button>
+              <Link to="/my-orders" onClick={() => chooseStoreMode("account")} className="text-center text-sm font-semibold text-blue-700 hover:underline">View account orders</Link>
+            </div>
+          </section>
+        </div>
+      )}
 
       {/* Hero */}
       <header
@@ -393,6 +433,22 @@ function Store() {
       </div>
 
       <main id="store-products" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        {!showBuyerGate && buyerChoice === "guest" && (
+          <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 sm:flex sm:items-end sm:gap-3">
+            <div className="min-w-0 flex-1">
+              <h2 className="text-sm font-semibold text-slate-900">Your past guest orders</h2>
+              <p className="mt-1 text-xs text-slate-500">Orders are saved on this device. Keep your browser storage to retrieve them.</p>
+            </div>
+            <input aria-label="Guest order phone number" type="tel" value={guestPhone} onChange={(event) => setGuestPhone(event.target.value)} placeholder="Phone number used at checkout" className="mt-3 h-10 w-full rounded-xl border border-slate-200 px-3 text-sm sm:mt-0 sm:w-56" />
+            <button type="button" onClick={loadGuestHistory} disabled={!guestSecret || !guestPhone.trim()} className="mt-2 h-10 w-full rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-40 sm:mt-0 sm:w-auto">Find orders</button>
+            {guestHistoryError && <p className="mt-2 text-xs text-red-700 sm:absolute">{guestHistoryError}</p>}
+            {guestOrders.length > 0 && (
+              <ul className="mt-4 w-full space-y-2 sm:basis-full">
+                {guestOrders.map((order) => <li key={order.id} className="flex justify-between rounded-xl bg-slate-50 px-3 py-2 text-sm"><span>Order #{order.id} · {order.status}</span><span>{formatMoney(order.total_amount)}</span></li>)}
+              </ul>
+            )}
+          </section>
+        )}
         {/* Filters */}
         {!isLoading && products.length > 0 && (
           <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">

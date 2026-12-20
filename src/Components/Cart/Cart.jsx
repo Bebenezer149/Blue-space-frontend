@@ -242,7 +242,15 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName, storeData }) =
     trackStoreEvent(storeSlug, "checkout_started");
     try {
       // MoMo checkout redirects to the payment provider; Payment on Delivery goes to the success page.
-      const result = await apiFetch("/buyer/orders", {
+      let guestAccessToken = localStorage.getItem("bs_guest_order_secret");
+      if (!buyerAuthenticated && !guestAccessToken) {
+        const bytes = new Uint8Array(32);
+        crypto.getRandomValues(bytes);
+        guestAccessToken = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+        localStorage.setItem("bs_guest_order_secret", guestAccessToken);
+      }
+      if (!buyerAuthenticated) localStorage.setItem("bs_guest_phone", phone.trim());
+      const result = await apiFetch(buyerAuthenticated ? "/buyer/orders" : "/store/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -251,6 +259,7 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName, storeData }) =
           delivery_to: deliveryTo.trim(),
           additional_notes: notes.trim(),
           payment_method: checkoutPaymentMethod,
+          ...(!buyerAuthenticated ? { guest_access_token: guestAccessToken } : {}),
           store_id: storeData?.store_id,
           items: cart.map((item) => ({ product_id: item.id, quantity: item.quantity, ...(item.reseller_listing_id ? { reseller_listing_id: item.reseller_listing_id } : {}) })),
         }),
@@ -549,7 +558,7 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName, storeData }) =
             )
           ) : (
             <div className="space-y-4">
-              {!isBuyForMe && (
+      {!isBuyForMe && buyerAuthenticated && (
                 <section className="rounded-xl border border-blue-100 bg-blue-50/70 p-4">
                   {buyerAuthenticated ? (
                     <div className="flex items-start justify-between gap-3">
@@ -660,7 +669,7 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName, storeData }) =
                   )}
                 </section>
               )}
-              {!isBuyForMe && buyerAuthenticated && (
+              {!isBuyForMe && (
                 <section className="space-y-2">
                   <p className="text-sm font-semibold text-slate-800">Choose how to pay</p>
                   <label className="flex cursor-pointer gap-3 rounded-xl border border-slate-200 bg-white p-3">
@@ -797,7 +806,7 @@ const Cart = ({ setOpenCart, cart, setCart, storeSlug, storeName, storeData }) =
 
             <button
               type="submit"
-              disabled={loading || (step !== 1 && !isBuyForMe && !buyerAuthenticated)}
+              disabled={loading}
               className="mt-4 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700 disabled:cursor-wait disabled:bg-blue-400"
             >
               {loading ? (
