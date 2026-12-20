@@ -7,9 +7,13 @@ export default function BuyerLogin() {
   const navigate = useNavigate();
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [passwordConfirmation, setPasswordConfirmation] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [mode, setMode] = useState("login");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const returnTo = location.state?.from || "/my-orders";
+  const requestedReturn = new URLSearchParams(location.search).get("return");
+  const returnTo = location.state?.from || (requestedReturn?.startsWith("/") ? requestedReturn : "/my-orders");
 
   async function submit(event) {
     event.preventDefault();
@@ -17,13 +21,23 @@ export default function BuyerLogin() {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(`${API_URL}/buyer/login`, {
+      const registering = mode === "register";
+      const nameParts = fullName.trim().split(/\s+/).filter(Boolean);
+      if (registering && nameParts.length < 2) throw new Error("Enter your first and last name.");
+      if (registering && password !== passwordConfirmation) throw new Error("Your passwords do not match.");
+
+      const response = await fetch(`${API_URL}${registering ? "/buyer/register" : "/buyer/login"}`, {
         method: "POST",
         headers: { Accept: "application/json", "Content-Type": "application/json" },
-        body: JSON.stringify({ phone_number: phone.trim(), password }),
+        body: JSON.stringify(registering
+          ? { first_name: nameParts[0], last_name: nameParts.slice(1).join(" "), phone_number: phone.trim(), password, password_confirmation: passwordConfirmation }
+          : { phone_number: phone.trim(), password }),
       });
       const result = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(result?.message || "Unable to sign in.");
+      if (!response.ok) {
+        const validationMessage = result?.errors && Object.values(result.errors).flat()[0];
+        throw new Error(validationMessage || result?.message || "Unable to continue.");
+      }
 
       localStorage.setItem("token", result.token);
       localStorage.setItem("role", "BUYER");
@@ -31,8 +45,8 @@ export default function BuyerLogin() {
       localStorage.setItem("slug", "");
       localStorage.setItem("business", "");
       navigate(returnTo, { replace: true });
-    } catch (loginError) {
-      setError(loginError.message || "Unable to sign in.");
+    } catch (requestError) {
+      setError(requestError.message || "Unable to continue.");
     } finally {
       setLoading(false);
     }
@@ -43,38 +57,44 @@ export default function BuyerLogin() {
       <section className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         <Link to="/marketplace" className="text-lg font-extrabold text-blue-700">Blue Space</Link>
         <p className="mt-7 text-sm font-medium text-blue-700">Buyer account</p>
-        <h1 className="mt-1 text-2xl font-bold">Sign in to continue</h1>
-        <p className="mt-2 text-sm leading-6 text-slate-600">Sign in with the phone number and password you used when placing your order.</p>
+        <h1 className="mt-1 text-2xl font-bold">{mode === "register" ? "Create your buyer account" : "Sign in to continue"}</h1>
+        <p className="mt-2 text-sm leading-6 text-slate-600">{mode === "register" ? "Create an account to keep your orders together and continue shopping at this store." : "Sign in with the phone number and password you used when placing your order."}</p>
+        <div className="mt-5 grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-sm font-semibold">
+          {["login", "register"].map((item) => (
+            <button key={item} type="button" onClick={() => { setMode(item); setError(""); }} className={`h-9 rounded-lg capitalize transition ${mode === item ? "bg-white text-blue-700 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>
+              {item === "login" ? "Sign in" : "Create account"}
+            </button>
+          ))}
+        </div>
         <form onSubmit={submit} className="mt-6 space-y-4">
+          {mode === "register" && (
+            <label className="block text-sm font-medium text-slate-700">
+              Full name
+              <input type="text" autoComplete="name" required value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="First and last name" className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3.5 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
+            </label>
+          )}
           <label className="block text-sm font-medium text-slate-700">
             Phone number
-            <input
-              type="tel"
-              autoComplete="tel"
-              required
-              value={phone}
-              onChange={(event) => setPhone(event.target.value)}
-              className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3.5 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-            />
+            <input type="tel" autoComplete="tel" required value={phone} onChange={(event) => setPhone(event.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3.5 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
           </label>
           <label className="block text-sm font-medium text-slate-700">
             Password
-            <input
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3.5 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-            />
+            <input type="password" autoComplete={mode === "register" ? "new-password" : "current-password"} required minLength={mode === "register" ? 8 : undefined} value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3.5 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
           </label>
+          {mode === "register" && (
+            <label className="block text-sm font-medium text-slate-700">
+              Confirm password
+              <input type="password" autoComplete="new-password" required minLength={8} value={passwordConfirmation} onChange={(event) => setPasswordConfirmation(event.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3.5 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
+            </label>
+          )}
           {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
           <button type="submit" disabled={loading} className="h-11 w-full rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60">
-            {loading ? "Signing in…" : "Sign in"}
+            {loading ? "Please wait…" : mode === "register" ? "Create buyer account" : "Sign in"}
           </button>
         </form>
         <p className="mt-5 text-center text-sm text-slate-500">
-          New buyer? <Link to="/marketplace" className="font-semibold text-blue-700 hover:underline">Create an account during checkout</Link>
+          {mode === "register" ? "Already have an account? " : "New buyer? "}
+          <button type="button" onClick={() => { setMode(mode === "register" ? "login" : "register"); setError(""); }} className="font-semibold text-blue-700 hover:underline">{mode === "register" ? "Sign in" : "Create an account"}</button>
         </p>
       </section>
     </main>
