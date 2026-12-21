@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Download } from "lucide-react";
+import { Copy, Download, ExternalLink, MessageSquareText, MousePointerClick, Send, Store as StoreIcon, Trophy } from "lucide-react";
 import { API_URL } from "../config";
 
 const money = (value) =>
@@ -185,11 +185,16 @@ function AdminDashboard() {
   const [inviteChallenge, setInviteChallenge] = useState("");
   const [busy, setBusy] = useState(false);
   const [exportingUsers, setExportingUsers] = useState(false);
+  const [smsPhones, setSmsPhones] = useState("");
+  const [smsMessage, setSmsMessage] = useState("");
+  const [smsSending, setSmsSending] = useState(false);
+  const [smsResult, setSmsResult] = useState(null);
+  const [storeSearch, setStoreSearch] = useState("");
 
   const allowedTabs = useMemo(
     () => {
-      if (admin?.role === "OWNER") return ["Overview", "Users", "Reports", "Orders", "Transactions", "Admins", "Activity"];
-      if (admin?.role === "ADMIN") return ["Overview", "Users", "Reports", "Orders", "Transactions", "Activity"];
+      if (admin?.role === "OWNER") return ["Overview", "Stores", "SMS Broadcast", "Users", "Reports", "Orders", "Transactions", "Admins", "Activity"];
+      if (admin?.role === "ADMIN") return ["Overview", "Stores", "SMS Broadcast", "Users", "Reports", "Orders", "Transactions", "Activity"];
       if (admin?.role === "SUPPORT") return ["Overview", "Reports", "Orders", "Activity"];
       return ["Overview", "Activity"];
     },
@@ -246,6 +251,7 @@ function AdminDashboard() {
     if (!token || !admin) return;
     let active = true;
     const load = async () => {
+      if (tab === "SMS Broadcast") return;
       await Promise.resolve();
       if (!active) return;
       setLoading(true);
@@ -253,6 +259,7 @@ function AdminDashboard() {
       try {
         let path = "/admin/overview";
         if (tab === "Overview") path += `?days=${period}`;
+        if (tab === "Stores") path = `/admin/stores?days=${period}`;
         if (tab === "Users") path = `/admin/users?search=${encodeURIComponent(search)}&page=${page}`;
         if (tab === "Reports") path = `/admin/reports?page=${page}`;
         if (tab === "Orders") path = `/admin/orders?search=${encodeURIComponent(search)}&page=${page}`;
@@ -272,6 +279,34 @@ function AdminDashboard() {
       active = false;
     };
   }, [admin, page, period, reload, request, search, tab, token, transactionType]);
+
+  async function sendSmsBroadcast(event) {
+    event.preventDefault();
+    if (smsSending) return;
+    const phoneNumbers = smsPhones.split(/[\n,;]+/).map((phone) => phone.trim()).filter(Boolean);
+    if (!phoneNumbers.length) {
+      setError("Add at least one phone number.");
+      return;
+    }
+    if (phoneNumbers.length > 500) {
+      setError("A broadcast can include up to 500 phone numbers.");
+      return;
+    }
+    setSmsSending(true);
+    setError("");
+    setSmsResult(null);
+    try {
+      const result = await request("/admin/sms/broadcast", {
+        method: "POST",
+        body: { phone_numbers: phoneNumbers, message: smsMessage.trim() },
+      });
+      setSmsResult(result);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setSmsSending(false);
+    }
+  }
 
   async function submitLogin(event) {
     event.preventDefault();
@@ -551,7 +586,7 @@ function AdminDashboard() {
         </div>
         <nav className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 sm:px-6" aria-label="Admin sections">
           {allowedTabs.map((name) => (
-            <button key={name} onClick={() => { setTab(name); setData(null); setPage(1); setError(""); }} className={`whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium ${tab === name ? "border-blue-700 text-blue-700" : "border-transparent text-slate-600 hover:text-slate-900"}`}>
+            <button key={name} onClick={() => { setTab(name); setData(null); setPage(1); setError(""); setLoading(false); setSmsResult(null); }} className={`whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium ${tab === name ? "border-blue-700 text-blue-700" : "border-transparent text-slate-600 hover:text-slate-900"}`}>
               {name}
             </button>
           ))}
@@ -564,7 +599,7 @@ function AdminDashboard() {
             <h2 className="text-2xl font-bold">{tab}</h2>
             <p className="mt-1 text-sm text-slate-500">Authorized platform operations and monitoring.</p>
           </div>
-          {tab === "Overview" && (
+          {["Overview", "Stores"].includes(tab) && (
             <label className="text-sm font-medium text-slate-600">
               Period
               <select value={period} onChange={(event) => setPeriod(event.target.value)} className="ml-2 rounded-lg border border-slate-300 bg-white px-3 py-2">
@@ -634,6 +669,72 @@ function AdminDashboard() {
                 {!data.recent_activity.length && <p className="px-5 pb-5 text-sm text-slate-500">No admin activity yet.</p>}
               </div>
             </article>
+          </div>
+        )}
+
+        {!loading && tab === "SMS Broadcast" && (
+          <div className="grid gap-5 lg:grid-cols-[1.2fr_0.8fr]">
+            <form onSubmit={sendSmsBroadcast} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+              <div className="flex items-start gap-3">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700"><MessageSquareText size={21} /></span>
+                <div><h3 className="text-lg font-semibold">Send an SMS broadcast</h3><p className="mt-1 text-sm text-slate-500">Send one message to a list of Ghanaian phone numbers.</p></div>
+              </div>
+              <label className="mt-6 block text-sm font-semibold text-slate-700">Phone numbers <span className="font-normal text-slate-400">({Math.min(500, smsPhones.split(/[\n,;]+/).map((phone) => phone.trim()).filter(Boolean).length)} / 500)</span>
+                <textarea value={smsPhones} onChange={(event) => setSmsPhones(event.target.value)} rows={7} placeholder={"0241234567\n233501234567\nSeparate numbers with a new line or comma"} className="mt-2 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 font-mono text-sm outline-none transition placeholder:font-sans placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100" />
+                <span className="mt-1 block text-xs font-normal text-slate-500">Numbers may use 0XXXXXXXXX or 233XXXXXXXXX format. Duplicates are removed before sending.</span>
+              </label>
+              <label className="mt-5 block text-sm font-semibold text-slate-700">Message
+                <textarea required maxLength={1000} value={smsMessage} onChange={(event) => setSmsMessage(event.target.value)} rows={5} placeholder="Write your message to recipients…" className="mt-2 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100" />
+                <span className="mt-1 block text-right text-xs font-normal text-slate-400">{smsMessage.length} / 1000 characters</span>
+              </label>
+              <button type="submit" disabled={smsSending || !smsPhones.trim() || !smsMessage.trim()} className="mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
+                <Send size={16} />{smsSending ? "Sending broadcast…" : "Broadcast SMS"}
+              </button>
+            </form>
+            <aside className="space-y-4">
+              <article className="rounded-2xl bg-gradient-to-br from-blue-700 to-indigo-700 p-6 text-white shadow-sm">
+                <p className="text-sm font-medium text-blue-100">Broadcast audience</p>
+                <p className="mt-3 text-4xl font-bold tracking-tight">{smsPhones.split(/[\n,;]+/).map((phone) => phone.trim()).filter(Boolean).length}</p>
+                <p className="mt-2 text-sm text-blue-100">numbers entered · up to 500 recipients per broadcast</p>
+              </article>
+              <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h3 className="font-semibold text-slate-900">Delivery summary</h3>
+                {smsResult ? <dl className="mt-4 grid grid-cols-3 gap-3 text-center"><div className="rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">Recipients</dt><dd className="mt-1 text-xl font-bold">{smsResult.recipient_count}</dd></div><div className="rounded-xl bg-emerald-50 p-3"><dt className="text-xs text-emerald-700">Sent</dt><dd className="mt-1 text-xl font-bold text-emerald-800">{smsResult.sent_count}</dd></div><div className="rounded-xl bg-red-50 p-3"><dt className="text-xs text-red-700">Failed</dt><dd className="mt-1 text-xl font-bold text-red-800">{smsResult.failed_count}</dd></div></dl> : <p className="mt-2 text-sm leading-6 text-slate-500">After sending, the provider response totals will appear here.</p>}
+              </article>
+            </aside>
+          </div>
+        )}
+
+        {!loading && tab === "Stores" && data && (
+          <div className="space-y-5">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <MetricCard label="Public store links" value={data.totals.stores.toLocaleString()} note="Stores with a public link" />
+              <MetricCard label="Store link opens" value={data.totals.link_clicks.toLocaleString()} note={`Last ${data.period_days} days · tracked storefront visits`} />
+              <MetricCard label="Completed sales" value={data.totals.sales_count.toLocaleString()} note={`Last ${data.period_days} days`} />
+              <MetricCard label="Sales value" value={money(data.totals.sales_revenue)} note="Subtotal on completed paid orders" />
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+              <div className="flex flex-wrap items-end justify-between gap-3"><div><div className="flex items-center gap-2"><Trophy size={19} className="text-amber-500" /><h3 className="text-lg font-semibold">Store sales leaderboard</h3></div><p className="mt-1 text-sm text-slate-500">Ranked by completed order count. Sales value breaks ties.</p></div><input value={storeSearch} onChange={(event) => setStoreSearch(event.target.value)} placeholder="Search stores" className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm sm:w-60" /></div>
+              <div className="mt-5 divide-y divide-slate-100">
+                {data.stores.filter((store) => `${store.name} ${store.slug}`.toLowerCase().includes(storeSearch.toLowerCase())).slice(0, 10).map((store, index) => <div key={store.id} className="flex flex-wrap items-center gap-3 py-3.5"><span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl text-sm font-bold ${index === 0 ? "bg-amber-100 text-amber-800" : index === 1 ? "bg-slate-100 text-slate-700" : index === 2 ? "bg-orange-100 text-orange-800" : "bg-blue-50 text-blue-700"}`}>{index + 1}</span><div className="min-w-0 flex-1"><p className="truncate font-semibold">{store.name}</p><p className="truncate text-xs text-slate-500">/store/{store.slug} · {store.sales_count} sales · {store.link_clicks} link opens</p></div><div className="text-right"><p className="font-semibold">{money(store.sales_revenue)}</p><a href={store.store_url} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-blue-700 hover:underline">Open store</a></div></div>)}
+                {!data.stores.length && <p className="py-5 text-sm text-slate-500">No stores found.</p>}
+              </div>
+            </div>
+            <div><div className="mb-3 flex items-end justify-between gap-3"><div><h3 className="text-lg font-semibold">Store links and previews</h3><p className="mt-1 text-sm text-slate-500">Browse public storefronts and open each store.</p></div><span className="text-sm text-slate-500">{data.stores.filter((store) => `${store.name} ${store.slug}`.toLowerCase().includes(storeSearch.toLowerCase())).length} stores</span></div>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {data.stores.filter((store) => `${store.name} ${store.slug}`.toLowerCase().includes(storeSearch.toLowerCase())).map((store, index) => <article key={store.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                  <a href={store.store_url} target="_blank" rel="noopener noreferrer" className="relative block h-36 overflow-hidden bg-gradient-to-br from-blue-700 to-sky-500">
+                    {(store.banner || store.profile_picture) ? <img src={store.banner || store.profile_picture} alt="" className="h-full w-full object-cover" loading="lazy" /> : <span className="flex h-full items-center justify-center text-white/80"><StoreIcon size={36} /></span>}
+                    <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-xs font-bold text-slate-700">#{index + 1} by sales</span>
+                    {store.suspended && <span className="absolute right-3 top-3 rounded-full bg-red-600 px-2.5 py-1 text-xs font-bold text-white">Suspended</span>}
+                  </a>
+                  <div className="p-4"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><h4 className="truncate font-semibold">{store.name}</h4><p className="mt-0.5 truncate text-xs text-slate-500">/store/{store.slug}</p></div><a href={store.store_url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${store.name}`} className="rounded-lg p-2 text-blue-700 hover:bg-blue-50"><ExternalLink size={17} /></a></div>
+                    <div className="mt-4 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-center"><div><p className="text-sm font-bold">{money(store.sales_revenue)}</p><p className="text-[11px] text-slate-500">sales value</p></div><div><p className="text-sm font-bold">{store.sales_count}</p><p className="text-[11px] text-slate-500">sales</p></div><div><p className="inline-flex items-center gap-1 text-sm font-bold"><MousePointerClick size={13} />{store.link_clicks}</p><p className="text-[11px] text-slate-500">link opens</p></div></div>
+                    <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(store.store_url); } catch { window.prompt("Copy store link", store.store_url); } }} className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:underline"><Copy size={13} />Copy store link</button>
+                  </div>
+                </article>)}
+              </div>
+            </div>
           </div>
         )}
 
