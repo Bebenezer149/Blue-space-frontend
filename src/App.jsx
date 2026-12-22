@@ -33,9 +33,9 @@ import PrivacyPolicy from "./Pages/PrivacyPolicy";
 import AdminDashboard from "./Pages/AdminDashboard";
 import StockUp from "./Pages/StockUp";
 import { API_URL } from "./config";
-import { getVisitorId } from "./storeTracking";
+import { getVisitorId, trackPlatformEvent } from "./storeTracking";
 
-const adminDashboardPath = (import.meta.env.VITE_ADMIN_PATH || "").replace(/^\/+|\/+$/g, "");
+const adminDashboardPath = "room/admin";
 
 const routeSEO = {
   "/": {
@@ -119,6 +119,7 @@ function PlatformVisitTracker() {
   const { pathname } = useLocation();
 
   useEffect(() => {
+    if (pathname === "/") trackPlatformEvent("landing_page_viewed");
     if (adminDashboardPath && pathname === `/${adminDashboardPath}`) return;
 
     const staticPaths = new Set([

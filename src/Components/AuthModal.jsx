@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Building2, Eye, EyeOff, LoaderCircle, Lock, Mail, Phone, User, X } from "lucide-react";
 import { API_URL } from "../config";
+import { trackPlatformEvent } from "../storeTracking";
 import { captureEvent } from "../analytics";
 import VerifyAccount from "../Pages/VerifyAccount";
 
@@ -109,6 +110,7 @@ function LoginForm({ onSuccess, onNeedsVerification, switchTo }) {
         return;
       }
       captureEvent("user_logged_in");
+      trackPlatformEvent("user_logged_in");
       storeSession(result.token, result.user);
       onSuccess();
     } catch (err) {
@@ -248,6 +250,7 @@ function SignUpForm({ onNeedsVerification, switchTo, step, setStep }) {
       if (!response.ok || !result?.token || !result?.user) throw new Error(result?.message || "Something went wrong. Please try again.");
 
       captureEvent("user_signed_up");
+      trackPlatformEvent(form.store_type === "MICRO_STORE" ? "reseller_registered" : "seller_registered");
       onNeedsVerification({ token: result.token, user: result.user, phone: form.phone_number });
     } catch (err) {
       setFormError(err.message);
@@ -409,6 +412,9 @@ function AuthModal({ mode }) {
   }
 
   const isLogin = mode === "login";
+  useEffect(() => {
+    if (mode === "register") trackPlatformEvent("seller_registration_started");
+  }, [mode]);
 
   return (
     <div

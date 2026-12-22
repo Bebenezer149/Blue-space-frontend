@@ -186,15 +186,15 @@ function AdminDashboard() {
   const [busy, setBusy] = useState(false);
   const [exportingUsers, setExportingUsers] = useState(false);
   const [smsPhones, setSmsPhones] = useState("");
-  const [smsMessage, setSmsMessage] = useState("");
+  const [smsMessage, setSmsMessage] = useState(() => localStorage.getItem("admin_sms_template") || "");
   const [smsSending, setSmsSending] = useState(false);
   const [smsResult, setSmsResult] = useState(null);
   const [storeSearch, setStoreSearch] = useState("");
 
   const allowedTabs = useMemo(
     () => {
-      if (admin?.role === "OWNER") return ["Overview", "Stores", "SMS Broadcast", "Users", "Reports", "Orders", "Transactions", "Admins", "Activity"];
-      if (admin?.role === "ADMIN") return ["Overview", "Stores", "SMS Broadcast", "Users", "Reports", "Orders", "Transactions", "Activity"];
+      if (admin?.role === "OWNER") return ["Overview", "Event Tracking", "Stores", "SMS Broadcast", "Users", "Reports", "Orders", "Transactions", "Admins", "Activity"];
+      if (admin?.role === "ADMIN") return ["Overview", "Event Tracking", "Stores", "SMS Broadcast", "Users", "Reports", "Orders", "Transactions", "Activity"];
       if (admin?.role === "SUPPORT") return ["Overview", "Reports", "Orders", "Activity"];
       return ["Overview", "Activity"];
     },
@@ -251,7 +251,10 @@ function AdminDashboard() {
     if (!token || !admin) return;
     let active = true;
     const load = async () => {
-      if (tab === "SMS Broadcast") return;
+      if (tab === "SMS Broadcast") {
+        request("/admin/messages").then((result) => { if (active) { setData(result); setSmsMessage(result.template || ""); } }).catch((requestError) => { if (active) setError(requestError.message); });
+        return;
+      }
       await Promise.resolve();
       if (!active) return;
       setLoading(true);
@@ -260,6 +263,7 @@ function AdminDashboard() {
         let path = "/admin/overview";
         if (tab === "Overview") path += `?days=${period}`;
         if (tab === "Stores") path = `/admin/stores?days=${period}`;
+        if (tab === "Event Tracking") path = `/admin/event-tracking?days=${period}`;
         if (tab === "Users") path = `/admin/users?search=${encodeURIComponent(search)}&page=${page}`;
         if (tab === "Reports") path = `/admin/reports?page=${page}`;
         if (tab === "Orders") path = `/admin/orders?search=${encodeURIComponent(search)}&page=${page}`;
@@ -500,6 +504,13 @@ function AdminDashboard() {
     }
   }
 
+  async function changeAdminRole(adminAccount, role) {
+    try {
+      await request(`/admin/admins/${adminAccount.id}/role`, { method: "PATCH", body: { role } });
+      setReload((value) => value + 1);
+    } catch (requestError) { setError(requestError.message); }
+  }
+
   if (!admin) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-10">
@@ -599,7 +610,7 @@ function AdminDashboard() {
             <h2 className="text-2xl font-bold">{tab}</h2>
             <p className="mt-1 text-sm text-slate-500">Authorized platform operations and monitoring.</p>
           </div>
-          {["Overview", "Stores"].includes(tab) && (
+          {["Overview", "Stores", "Event Tracking"].includes(tab) && (
             <label className="text-sm font-medium text-slate-600">
               Period
               <select value={period} onChange={(event) => setPeriod(event.target.value)} className="ml-2 rounded-lg border border-slate-300 bg-white px-3 py-2">
@@ -629,6 +640,12 @@ function AdminDashboard() {
 
         {error && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         {loading && <AdminDashboardSkeleton tab={tab} />}
+        {!loading && tab === "Event Tracking" && data && (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {data.events.map((item) => <article key={item.event} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-sm font-medium capitalize text-slate-500">{item.event.replaceAll("_", " ")}</p><p className="mt-2 text-2xl font-bold">{item.count.toLocaleString()}</p><p className="mt-1 text-xs text-slate-400">Last {data.period_days} days</p></article>)}
+          </div>
+        )}
+
         {!loading && tab === "Overview" && data && (
           <div className="space-y-6">
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -687,6 +704,7 @@ function AdminDashboard() {
                 <textarea required maxLength={1000} value={smsMessage} onChange={(event) => setSmsMessage(event.target.value)} rows={5} placeholder="Write your message to recipients…" className="mt-2 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100" />
                 <span className="mt-1 block text-right text-xs font-normal text-slate-400">{smsMessage.length} / 1000 characters</span>
               </label>
+              <button type="button" onClick={async () => { try { await request("/admin/messages/template", { method: "PUT", body: { message: smsMessage } }); setError(""); } catch (requestError) { setError(requestError.message); } }} className="mt-3 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium">Save message template</button>
               <button type="submit" disabled={smsSending || !smsPhones.trim() || !smsMessage.trim()} className="mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
                 <Send size={16} />{smsSending ? "Sending broadcast…" : "Broadcast SMS"}
               </button>
@@ -702,6 +720,10 @@ function AdminDashboard() {
                 {smsResult ? <><dl className="mt-4 grid grid-cols-3 gap-3 text-center"><div className="rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">Recipients</dt><dd className="mt-1 text-xl font-bold">{smsResult.recipient_count}</dd></div><div className="rounded-xl bg-emerald-50 p-3"><dt className="text-xs text-emerald-700">Sent</dt><dd className="mt-1 text-xl font-bold text-emerald-800">{smsResult.sent_count}</dd></div><div className="rounded-xl bg-red-50 p-3"><dt className="text-xs text-red-700">Failed</dt><dd className="mt-1 text-xl font-bold text-red-800">{smsResult.failed_count}</dd></div></dl><div className="mt-4"><p className="text-xs font-semibold text-slate-600">Moolre response · HTTP {smsResult.provider_http_status ?? "unavailable"}</p><pre className="mt-2 max-h-72 overflow-auto rounded-xl bg-slate-950 p-3 text-xs leading-5 text-emerald-100">{JSON.stringify(smsResult.provider_response, null, 2) || "No provider response body."}</pre></div></> : <p className="mt-2 text-sm leading-6 text-slate-500">After sending, the provider response totals will appear here.</p>}
               </article>
             </aside>
+            <section className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h3 className="font-semibold">Message history</h3>
+              <div className="mt-3 divide-y divide-slate-100">{(data?.history || []).map((item) => <article key={item.id} className="py-3"><div className="flex flex-wrap justify-between gap-2 text-xs text-slate-500"><span>{item.recipient_count} recipients · {item.sent_count} sent · {item.failed_count} failed</span><time>{dateTime(item.created_at)}</time></div><p className="mt-1 whitespace-pre-wrap text-sm">{item.message}</p></article>)}{!data?.history?.length && <p className="py-3 text-sm text-slate-500">No messages sent yet.</p>}</div>
+            </section>
           </div>
         )}
 
@@ -813,7 +835,7 @@ function AdminDashboard() {
             <div className="space-y-3">
               {data.data.map((item) => <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                 <div><p className="font-semibold">{item.user.name} <span className="ml-1 rounded-full bg-blue-50 px-2 py-0.5 text-xs text-blue-700">{item.role}</span></p><p className="text-sm text-slate-500">{item.user.email} · {item.is_active ? "Active" : "Disabled"}</p></div>
-                {item.role !== "OWNER" && <button onClick={() => toggleAdmin(item)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium">{item.is_active ? "Disable" : "Enable"}</button>}
+                {item.role !== "OWNER" && <div className="flex items-center gap-2"><select aria-label={`Role for ${item.user.name}`} value={item.role} onChange={(event) => changeAdminRole(item, event.target.value)} className="rounded-lg border border-slate-300 px-2 py-2 text-sm"><option value="ADMIN">Admin</option><option value="SUPPORT">Support</option><option value="ANALYST">Analyst</option></select><button onClick={() => toggleAdmin(item)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium">{item.is_active ? "Disable" : "Enable"}</button></div>}
               </article>)}
             </div>
           </div>

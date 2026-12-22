@@ -17,7 +17,7 @@ import {
 import { FaWhatsapp } from "react-icons/fa";
 import ProductCard from "../Components/Cards/ProductCard";
 import ViewProduct from "./ViewProduct";
-import { trackStoreEvent } from "../storeTracking";
+import { trackStoreEvent, trackPlatformEvent } from "../storeTracking";
 import Cart from "../Components/Cart/Cart";
 import Pagination from "../Components/Pagination";
 import StoreHelpDialog from "../Components/StoreHelpDialog";
@@ -240,6 +240,7 @@ function Store() {
   }
 
   async function shareStore() {
+    trackPlatformEvent("store_shared");
     const url = `${window.location.origin}/store/${encodeURIComponent(slug)}`;
     try {
       if (navigator.share) {

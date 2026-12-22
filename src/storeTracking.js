@@ -50,4 +50,15 @@ export function trackStoreEvent(store, event, productId) {
     },
     body: JSON.stringify(body),
   }).catch(() => {});
+  const platformName = { store_view: "store_viewed", product_view: "product_viewed", add_to_cart: "product_added_to_cart", checkout_started: "checkout_started" }[event];
+  if (platformName) trackPlatformEvent(platformName);
+}
+
+export function trackPlatformEvent(event) {
+  fetch(`${API_URL}/admin/platform-events`, {
+    method: "POST",
+    keepalive: true,
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify({ event, visitor_id: getVisitorId() }),
+  }).catch(() => {});
 }
