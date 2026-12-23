@@ -1,5 +1,4 @@
 const SITE_URL = process.env.PUBLIC_SITE_URL || 'https://www.bluespace.live';
-const BACKEND_API = process.env.BACKEND_API || 'https://makola-2.onrender.com/api';
 
 const escapeHtml = (value) => String(value || '')
   .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -12,11 +11,19 @@ function setMeta(html, attribute, key, tag) {
 
 export default async function handler(req, res) {
   const slug = String(req.query?.slug || '').trim();
-  if (!slug || slug.length > 255 || slug.includes('/')) return res.status(404).send('Store not found');
-
   try {
-    const storeResponse = await fetch(`${BACKEND_API}/show-products?link=${encodeURIComponent(slug)}`, { headers: { Accept: 'application/json' } });
-    if (!storeResponse.ok) return res.status(storeResponse.status === 404 ? 404 : 200).send('Store not found');
+    const origin = new URL(req.url, SITE_URL).origin;
+    const shellResponse = await fetch(`${origin}/index.html`, { headers: { Accept: 'text/html' } });
+    if (!shellResponse.ok) throw new Error('Frontend shell unavailable');
+    let html = await shellResponse.text();
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+
+    // This route must always serve the SPA. Store data is only needed to enrich
+    // social metadata; the browser loads the store through the normal API path.
+    if (!slug || slug.length > 255 || slug.includes('/')) return res.status(200).send(html);
+    const storeResponse = await fetch(`${origin}/api/show-products?link=${encodeURIComponent(slug)}`, { headers: { Accept: 'application/json' } });
+    if (!storeResponse.ok) return res.status(200).send(html);
     const store = await storeResponse.json();
     const name = store.business_name || 'Blue Space store';
     const title = `${name} | Shop on Blue Space`;
@@ -24,9 +31,6 @@ export default async function handler(req, res) {
     const image = store.banner || store.profile_picture || store.products?.[0]?.img || `${SITE_URL}/social-preview.jpg`;
     const imageUrl = new URL(image, SITE_URL).href;
     const canonical = `${SITE_URL}/store/${encodeURIComponent(slug)}`;
-    const origin = new URL(req.url, SITE_URL).origin;
-    const page = await fetch(`${origin}/index.html`, { headers: { Accept: 'text/html' } });
-    let html = await page.text();
     html = html.replace(/<title>.*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
     html = setMeta(html, 'name', 'description', `<meta name="description" content="${escapeHtml(description)}">`);
     html = setMeta(html, 'property', 'og:title', `<meta property="og:title" content="${escapeHtml(title)}">`);
@@ -39,10 +43,16 @@ export default async function handler(req, res) {
     html = setMeta(html, 'name', 'twitter:description', `<meta name="twitter:description" content="${escapeHtml(description)}">`);
     html = setMeta(html, 'name', 'twitter:image', `<meta name="twitter:image" content="${escapeHtml(imageUrl)}">`);
     html = html.replace(/<link\s+rel=["']canonical["'][^>]*>/i, `<link rel="canonical" href="${escapeHtml(canonical)}">`);
-    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
     return res.status(200).send(html);
   } catch {
-    return res.status(200).send('Blue Space store is temporarily unavailable.');
+    try {
+      const origin = new URL(req.url, SITE_URL).origin;
+      const fallback = await fetch(`${origin}/index.html`, { headers: { Accept: 'text/html' } });
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+      return res.status(200).send(await fallback.text());
+    } catch {
+      return res.status(502).send('Blue Space is temporarily unavailable.');
+    }
   }
 }
