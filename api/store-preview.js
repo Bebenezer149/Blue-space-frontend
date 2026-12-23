@@ -1,4 +1,5 @@
 const SITE_URL = process.env.PUBLIC_SITE_URL || 'https://www.bluespace.live';
+const BACKEND_API = process.env.BACKEND_API || 'https://makola-2.onrender.com/api';
 
 const escapeHtml = (value) => String(value || '')
   .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -22,7 +23,7 @@ export default async function handler(req, res) {
     // This route must always serve the SPA. Store data is only needed to enrich
     // social metadata; the browser loads the store through the normal API path.
     if (!slug || slug.length > 255 || slug.includes('/')) return res.status(200).send(html);
-    const storeResponse = await fetch(`${origin}/api/show-products?link=${encodeURIComponent(slug)}`, { headers: { Accept: 'application/json' } });
+    const storeResponse = await fetch(`${BACKEND_API}/show-products?link=${encodeURIComponent(slug)}`, { headers: { Accept: 'application/json' } });
     if (!storeResponse.ok) return res.status(200).send(html);
     const store = await storeResponse.json();
     const name = store.business_name || 'Blue Space store';
