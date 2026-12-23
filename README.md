@@ -30,12 +30,13 @@ descriptions, canonical URLs, and social metadata. The home page also publishes
 Organization and WebSite structured data. Account, order, and dashboard routes
 are marked `noindex` and excluded from crawling.
 
-`public/robots.txt` and `public/sitemap.xml` use `https://www.bluespace.live`.
-Update both files and the canonical/social URLs if the production domain changes.
-The sitemap lists the static public pages; storefront URLs are dynamic and are
-not enumerated there. Because this app uses client-side routing, dynamic metadata
-is applied after JavaScript runs; server-side rendering or prerendering is needed
-for crawlers that do not execute JavaScript.
+`public/robots.txt` uses `https://www.bluespace.live`. Storefront routes are
+rewritten through Vercel functions that return the SPA shell with server-rendered
+store title, description, canonical URL, and Open Graph/Twitter image metadata.
+The sitemap route is generated from public marketplace sellers so crawlers can
+discover store URLs. Each store uses its banner, store photo, or first product
+image for link previews. Set `PUBLIC_SITE_URL` and `BACKEND_API` in Vercel when
+the production domain or backend API changes.
 
 ## Platform administrator dashboard
 

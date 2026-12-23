@@ -1,5 +1,7 @@
 {
   "rewrites": [
+    { "source": "/store/:slug", "destination": "/api/store-preview?slug=:slug" },
+    { "source": "/sitemap.xml", "destination": "/api/store-sitemap" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
