@@ -143,10 +143,12 @@ function getBestSellers(products) {
     .slice(0, 8);
 }
 
-function preloadProductImage(src) {
+function preloadProductImage(src, priority = "auto") {
   return new Promise((resolve) => {
     if (!src) return resolve(null);
     const image = new Image();
+    image.fetchPriority = priority;
+    image.decoding = "async";
     const finish = (loaded) => resolve(loaded && image.naturalWidth > 0 ? src : null);
     image.onload = () => finish(true);
     image.onerror = () => finish(false);
@@ -169,27 +171,37 @@ function BestSellersSection({ reduceMotion }) {
         return response.json();
       })
       .then(async (products) => {
-        if (!Array.isArray(products)) return [];
+        if (!Array.isArray(products)) {
+          if (active) setLoading(false);
+          return;
+        }
         const candidates = getBestSellers(products);
-        return Promise.all(candidates.map(async (seller) => {
+        if (!candidates.length) {
+          if (active) setLoading(false);
+          return;
+        }
+        let pending = candidates.length;
+        candidates.forEach(async (seller, rank) => {
           let banner = seller.banner;
-          try {
-            const response = await fetch(`${API_URL}/show-products?link=${encodeURIComponent(seller.link)}`, { headers: { Accept: "application/json" } });
-            if (response.ok) {
-              const storeData = await response.json();
-              banner = storeData.banner || storeData.store?.banner || storeData.store?.banner_image || banner;
+          if (!banner) {
+            try {
+              const response = await fetch(`${API_URL}/show-products?link=${encodeURIComponent(seller.link)}`, { headers: { Accept: "application/json" } });
+              if (response.ok) {
+                const storeData = await response.json();
+                banner = storeData.banner || storeData.store?.banner || storeData.store?.banner_image || null;
+              }
+            } catch {
+              banner = null;
             }
-          } catch {
-            banner = seller.banner;
           }
-          const readyBanner = await preloadProductImage(banner);
-          return readyBanner ? { ...seller, banner: readyBanner } : null;
-        }));
-      })
-      .then((readySellers) => {
-        if (!active) return;
-        setSellers(readySellers.filter(Boolean));
-        setLoading(false);
+          const readyBanner = await preloadProductImage(banner, rank === 0 ? "high" : "auto");
+          if (active && readyBanner) {
+            setSellers((current) => [...current, { ...seller, banner: readyBanner, rank }].sort((a, b) => a.rank - b.rank));
+            setLoading(false);
+          }
+          pending -= 1;
+          if (active && pending === 0) setLoading(false);
+        });
       })
       .catch(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -204,23 +216,23 @@ function BestSellersSection({ reduceMotion }) {
   const move = (step) => setActiveIndex((index) => (index + step + sellers.length) % sellers.length);
 
   return (
-    <section id="best-sellers" className="overflow-hidden bg-white py-16 lg:py-24">
+    <section id="best-sellers" className="overflow-hidden bg-slate-950 py-16 text-white lg:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mb-9 flex flex-col justify-between gap-5 sm:mb-12 sm:flex-row sm:items-end">
           <div className="max-w-2xl">
-            <h2 className="text-3xl font-bold text-gray-900 sm:text-4xl">Best sellers on Blue Space</h2>
-            <p className="mt-3 text-lg text-gray-500">Discover well stocked stores with products ready to explore.</p>
+            <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">Best sellers on Blue Space</h2>
+            <p className="mt-3 text-lg text-slate-400">Discover well stocked stores with products ready to explore.</p>
           </div>
           {sellers.length > 1 && (
             <div className="flex gap-2">
-              <button type="button" onClick={() => move(-1)} className="grid h-11 w-11 place-items-center rounded-full border border-gray-200 text-gray-800 transition hover:border-blue-600 hover:text-blue-600" aria-label="Previous seller"><ChevronLeft size={20} /></button>
-              <button type="button" onClick={() => move(1)} className="grid h-11 w-11 place-items-center rounded-full border border-gray-200 text-gray-800 transition hover:border-blue-600 hover:text-blue-600" aria-label="Next seller"><ChevronRight size={20} /></button>
+              <button type="button" onClick={() => move(-1)} className="grid h-11 w-11 place-items-center rounded-full border border-white/15 bg-white/5 text-slate-200 transition hover:border-white/40 hover:bg-white/10 hover:text-white" aria-label="Rotate to previous seller"><ChevronLeft size={20} /></button>
+              <button type="button" onClick={() => move(1)} className="grid h-11 w-11 place-items-center rounded-full border border-white/15 bg-white/5 text-slate-200 transition hover:border-white/40 hover:bg-white/10 hover:text-white" aria-label="Rotate to next seller"><ChevronRight size={20} /></button>
             </div>
           )}
         </div>
 
         {loading ? (
-          <div className="h-[26rem] animate-pulse rounded-[2rem] border border-gray-200 bg-slate-200 sm:h-[30rem]" aria-label="Loading seller images" />
+          <div className="h-[27rem] animate-pulse rounded-[2rem] border border-white/10 bg-slate-900 sm:h-[31rem]" aria-label="Loading seller images" />
         ) : sellers.length > 0 ? (
           <div
             className="relative"
@@ -231,7 +243,7 @@ function BestSellersSection({ reduceMotion }) {
             aria-roledescription="carousel"
             aria-label="Best sellers on Blue Space"
           >
-            <div className="relative mx-auto flex h-[27rem] w-full items-center justify-center overflow-hidden [perspective:1000px] sm:h-[31rem]">
+            <div className="relative mx-auto flex h-[29rem] w-full items-center justify-center overflow-visible [perspective:1200px] sm:h-[35rem]">
               <motion.div
                 className="relative h-0 w-0 [transform-style:preserve-3d]"
                 animate={{ rotateY: -activeIndex * (360 / sellers.length) }}
@@ -248,23 +260,27 @@ function BestSellersSection({ reduceMotion }) {
                       style={{
                         marginLeft: "-6.75rem",
                         marginTop: "-10rem",
-                        transform: `rotateY(${index * (360 / sellers.length)}deg) translateZ(240px)`,
+                        transform: `rotateY(${index * (360 / sellers.length)}deg) translateZ(320px)`,
                         transformStyle: "preserve-3d",
-                        backfaceVisibility: "hidden",
                       }}
                     >
-                      <img src={seller.banner} alt={`${seller.name} store banner`} className="absolute inset-0 h-full w-full object-cover" loading="eager" decoding="sync" />
-                      <div className="absolute inset-0 bg-slate-950/15" aria-hidden="true" />
-                      <div className="absolute inset-x-2.5 bottom-2.5 rounded-[1.25rem] border border-white/70 bg-white/75 p-4 shadow-lg shadow-slate-950/15 backdrop-blur-xl sm:inset-x-3 sm:bottom-3 sm:p-5">
-                        <div className="mb-3 flex items-center gap-2 text-blue-700">
-                          <Store size={18} strokeWidth={1.8} />
-                          <span className="text-xs font-semibold">Blue Space store</span>
+                      <div className="absolute inset-0 overflow-hidden rounded-[1.6rem] border border-white/15" style={{ backfaceVisibility: "hidden" }}>
+                        <img src={seller.banner} alt={`${seller.name} store banner`} className="absolute inset-0 h-full w-full object-cover" loading="eager" decoding="async" fetchPriority={index === 0 ? "high" : "low"} />
+                        <div className="absolute inset-0 bg-slate-950/10" aria-hidden="true" />
+                        <div className="absolute inset-x-2 bottom-2 flex items-center justify-between gap-2 rounded-xl border border-white/20 bg-slate-950/60 p-2.5 shadow-lg shadow-black/15 backdrop-blur-xl">
+                          <h3 className="min-w-0 flex-1 truncate text-sm font-bold text-white">{seller.name}</h3>
+                          <Link to={`/store/${encodeURIComponent(seller.link)}?ref=landing`} className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-blue-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-500">
+                            Visit store <ArrowRight size={14} />
+                          </Link>
                         </div>
-                        <h3 className="line-clamp-2 text-lg font-bold leading-tight text-gray-900 sm:text-xl">{seller.name}</h3>
-                        <p className="mt-1.5 text-xs text-gray-600">{seller.products.length} products to explore</p>
-                        <Link to={`/store/${encodeURIComponent(seller.link)}?ref=landing`} className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700">
-                          Visit store <ArrowRight size={16} />
-                        </Link>
+                      </div>
+                      <div aria-hidden="true" className="absolute inset-0 overflow-hidden rounded-[1.6rem] border border-white/15" style={{ transform: "rotateY(180deg)", backfaceVisibility: "hidden" }}>
+                        <img src={seller.banner} alt="" className="absolute inset-0 h-full w-full object-cover" loading="eager" decoding="async" />
+                        <div className="absolute inset-0 bg-slate-950/10" />
+                        <div className="absolute inset-x-2 bottom-2 flex items-center justify-between gap-2 rounded-xl border border-white/20 bg-slate-950/60 p-2.5 backdrop-blur-xl">
+                          <span className="min-w-0 flex-1 truncate text-sm font-bold text-white">{seller.name}</span>
+                          <span className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-blue-600 px-3 text-xs font-semibold text-white">Visit store <ArrowRight size={14} /></span>
+                        </div>
                       </div>
                     </article>
                   ))}
@@ -274,7 +290,7 @@ function BestSellersSection({ reduceMotion }) {
             {sellers.length > 1 && (
               <div className="mt-5 flex justify-center gap-2" aria-label="Choose a seller">
                 {sellers.map((seller, index) => (
-                  <button key={seller.id} type="button" onClick={() => setActiveIndex(index)} aria-label={`Show ${seller.name}`} aria-current={index === activeIndex ? "true" : undefined} className={`h-2.5 rounded-full transition-all ${index === activeIndex ? "w-8 bg-blue-600" : "w-2.5 bg-gray-300 hover:bg-blue-300"}`} />
+                  <button key={seller.id} type="button" onClick={() => setActiveIndex(index)} aria-label={`Bring ${seller.name} to the front`} aria-current={index === activeIndex ? "true" : undefined} className={`h-2.5 rounded-full transition-all ${index === activeIndex ? "w-8 bg-blue-400" : "w-2.5 bg-slate-600 hover:bg-slate-400"}`} />
                 ))}
               </div>
             )}
