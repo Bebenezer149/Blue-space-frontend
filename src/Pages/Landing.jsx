@@ -1,14 +1,16 @@
-import { useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import AuthModal from "../Components/AuthModal";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import HeroVideo from "../assets/herovideo.mp4";
+import { ArrowRight, ChevronLeft, ChevronRight, PackageCheck, Store, Truck } from "lucide-react";
+import { API_URL } from "../config";
+import { BentoGrid, BentoGridItem } from "../Components/ui/bento-grid";
+import { CardBody, CardContainer, CardItem } from "../Components/ui/3d-card";
+import { TextGenerateEffect } from "../Components/ui/text-generate-effect";
+import HeroVideo from "../assets/herovideo1.mp4";
 import HowItWorksVideo from "../assets/iPhone-14-PRO-blue-space-gh.vercel.app-41ed262k5-b7_c.webm";
 import cart from "../assets/buying.jpg";
-import anass from "../assets/anass.jpeg";
-import cecil from "../assets/cecil-ofori.jpeg";
-import eben from "../assets/eben.jpeg";
-import stephen from "../assets/Stephen.jpeg"
+import stockUpLogo from "../assets/Stock Up-logo/vector/default-monochrome-blue.svg";
 import {
   HiMenu,
   HiX,
@@ -19,7 +21,6 @@ import {
   HiOutlineDeviceMobile,
   HiOutlineGlobe,
   HiOutlineCreditCard,
-  HiOutlineCheckCircle,
 HiOutlinePhone,
   HiOutlineMail,
   HiOutlineUserGroup,
@@ -38,7 +39,7 @@ const steps = [
   {
     icon: HiOutlineUserGroup,
     title: "Sign Up For Free",
-    text: "Create your Blue Space account in minutes. No card, no long forms — just your business name and you are ready to go.",
+    text: "Create your Blue Space account in minutes. No card, no long forms â€” just your business name and you are ready to go.",
   },
   {
     icon: HiOutlineShoppingBag,
@@ -54,29 +55,6 @@ const steps = [
     icon: HiOutlineChartBar,
     title: "Track & Grow",
     text: "Receive orders, manage deliveries and watch your sales grow with simple analytics. You are always in control.",
-  },
-];
-
-const team = [
-  {
-    name: "Cecil Ofori",
-    role: "Chief Executive Officer",
-    img: cecil,
-  },
-  {
-    name: "Baidoo Ebenezer",
-    role: "Chief Technology Officer",
-    img: eben,
-  },
-   {
-    name: "Stephen Amoateng",
-    role: "Chief Operations Officer",
-    img: stephen,
-  },
-  {
-    name: "Anas Abdallah",
-    role: "Chief Customer Relations Officer",
-    img: anass,
   },
 ];
 
@@ -139,6 +117,150 @@ function SectionHeading({ title, subtitle, light }) {
   );
 }
 
+function getBestSellers(products) {
+  const sellers = new Map();
+
+  products.forEach((product) => {
+    const seller = product.user;
+    if (!seller?.link || !seller.business_name || !product.img || product.status === "OUT_OF_STOCK" || Number(product.quantity) <= 0) return;
+    const current = sellers.get(seller.link) || {
+      id: seller.link,
+      name: seller.business_name,
+      link: seller.link,
+      products: [],
+      orders: Number(seller.completed_orders_count ?? seller.orders_count ?? seller.order_count ?? seller.sales_count ?? 0),
+    };
+    current.products.push(product);
+    sellers.set(seller.link, current);
+  });
+
+  return [...sellers.values()]
+    .map((seller) => ({
+      ...seller,
+      products: seller.products.sort((a, b) => Number(b.quantity || 0) - Number(a.quantity || 0)),
+    }))
+    .sort((a, b) => b.orders - a.orders || b.products.length - a.products.length)
+    .slice(0, 8);
+}
+
+function BestSellersSection({ reduceMotion }) {
+  const [sellers, setSellers] = useState([]);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_URL}/market-products`, { headers: { Accept: "application/json" } })
+      .then((response) => {
+        if (!response.ok) throw new Error("Seller spotlight is unavailable");
+        return response.json();
+      })
+      .then((products) => {
+        if (active && Array.isArray(products)) setSellers(getBestSellers(products));
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (paused || sellers.length < 2 || reduceMotion) return undefined;
+    const timer = window.setInterval(() => setActiveIndex((index) => (index + 1) % sellers.length), 5200);
+    return () => window.clearInterval(timer);
+  }, [paused, reduceMotion, sellers.length]);
+
+  const move = (step) => setActiveIndex((index) => (index + step + sellers.length) % sellers.length);
+
+  return (
+    <section id="best-sellers" className="overflow-hidden bg-white py-16 lg:py-24">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mb-9 flex flex-col justify-between gap-5 sm:mb-12 sm:flex-row sm:items-end">
+          <div className="max-w-2xl">
+            <h2 className="text-3xl font-bold text-gray-900 sm:text-4xl">Best sellers on Blue Space</h2>
+            <p className="mt-3 text-lg text-gray-500">Discover well stocked stores with products ready to explore.</p>
+          </div>
+          {sellers.length > 1 && (
+            <div className="flex gap-2">
+              <button type="button" onClick={() => move(-1)} className="grid h-11 w-11 place-items-center rounded-full border border-gray-200 text-gray-800 transition hover:border-blue-600 hover:text-blue-600" aria-label="Previous seller"><ChevronLeft size={20} /></button>
+              <button type="button" onClick={() => move(1)} className="grid h-11 w-11 place-items-center rounded-full border border-gray-200 text-gray-800 transition hover:border-blue-600 hover:text-blue-600" aria-label="Next seller"><ChevronRight size={20} /></button>
+            </div>
+          )}
+        </div>
+
+        {sellers.length > 0 ? (
+          <div
+            className="relative"
+            onMouseEnter={() => setPaused(true)}
+            onMouseLeave={() => setPaused(false)}
+            onFocus={() => setPaused(true)}
+            onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false); }}
+            aria-roledescription="carousel"
+            aria-label="Best sellers on Blue Space"
+          >
+            <AnimatePresence mode="wait" initial={false}>
+              {(() => {
+                const seller = sellers[activeIndex % sellers.length];
+                const featured = seller.products[0];
+                return (
+                  <CardContainer containerClassName="w-full" className="w-full">
+                  <CardBody className="w-full">
+                  <motion.article
+                    key={seller.id}
+                    initial={reduceMotion ? false : { opacity: 0, x: 34 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={reduceMotion ? undefined : { opacity: 0, x: -34 }}
+                    transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+                    className="grid overflow-hidden rounded-[2rem] border border-gray-200 bg-slate-50 md:grid-cols-[1.15fr_0.85fr]"
+                  >
+                    <div className="relative min-h-[19rem] overflow-hidden bg-slate-100 sm:min-h-[26rem]">
+                      <CardItem translateZ={18} className="absolute inset-0 h-full w-full">
+                      <motion.img
+                        key={featured.img}
+                        src={featured.img}
+                        alt={featured.product_name || `${seller.name} featured product`}
+                        className="absolute inset-0 h-full w-full object-cover"
+                        initial={reduceMotion ? false : { scale: 1.06 }}
+                        animate={{ scale: 1 }}
+                        transition={{ duration: 0.8 }}
+                        onError={(event) => { event.currentTarget.style.visibility = "hidden"; }}
+                      />
+                      </CardItem>
+                      <div className="absolute bottom-4 left-4 flex gap-2 sm:bottom-6 sm:left-6">
+                        {seller.products.slice(1, 4).map((product) => (
+                          <img key={product.id || product.img} src={product.img} alt="" className="h-14 w-14 rounded-xl border-2 border-white object-cover shadow-md sm:h-16 sm:w-16" loading="lazy" />
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex flex-col justify-center p-6 sm:p-10 lg:p-12">
+                      <Store className="mb-5 h-8 w-8 text-blue-600" strokeWidth={1.8} />
+                      <h3 className="text-2xl font-bold text-gray-900 sm:text-3xl">{seller.name}</h3>
+                      <p className="mt-3 text-gray-500">{seller.products.length} products available to browse</p>
+                      <p className="mt-8 border-t border-gray-200 pt-5 text-lg font-semibold text-gray-900">{featured.product_name}</p>
+                      <Link to={`/store/${encodeURIComponent(seller.link)}?ref=landing`} className="mt-6 inline-flex h-12 w-fit items-center gap-2 rounded-full bg-blue-600 px-6 font-semibold text-white transition hover:bg-blue-700">
+                        Visit store <ArrowRight size={18} />
+                      </Link>
+                    </div>
+                  </motion.article>
+                  </CardBody>
+                  </CardContainer>
+                );
+              })()}
+            </AnimatePresence>
+            {sellers.length > 1 && (
+              <div className="mt-5 flex justify-center gap-2" aria-label="Choose a seller">
+                {sellers.map((seller, index) => (
+                  <button key={seller.id} type="button" onClick={() => setActiveIndex(index)} aria-label={`Show ${seller.name}`} aria-current={index === activeIndex ? "true" : undefined} className={`h-2.5 rounded-full transition-all ${index === activeIndex ? "w-8 bg-blue-600" : "w-2.5 bg-gray-300 hover:bg-blue-300"}`} />
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="rounded-3xl border border-gray-200 bg-slate-50 px-6 py-12 text-center text-gray-500">Explore the marketplace to discover stores and products.</div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 // authMode: "login" | "register" opens the sign in / sign up modal over the page (routes /login, /register).
 function Landing({ authMode }) {
   const [openMenu, setOpenMenu] = useState(false);
@@ -147,101 +269,50 @@ function Landing({ authMode }) {
   const navItems = [
     { href: "#how", label: "How It Works" },
     { href: "#features", label: "Features" },
-    { href: "#team", label: "Our Team" },
+    { href: "#best-sellers", label: "Best Sellers" },
+    { href: "#stock-up", label: "Stock Up" },
     { href: "#contact", label: "Contact" },
   ];
 
   return (
 <div className="min-h-screen bg-slate-50 text-gray-900 antialiased">
-{/* Header */}
       <motion.header
-        className="fixed top-4 inset-x-4 max-w-6xl mx-auto z-50"
+        className="fixed top-4 inset-x-4 z-50 mx-auto max-w-6xl"
         initial={reduceMotion ? false : { opacity: 0, y: -18 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
       >
-        {/* Header bar (stays fixed height) */}
-        <div className="bg-white/40 backdrop-blur-md border border-gray-200 rounded-full shadow-sm px-4 sm:px-6 py-2.5">
+        <div className="rounded-full border border-gray-200 bg-white/40 px-4 py-2.5 shadow-sm backdrop-blur-md sm:px-6">
           <div className="flex items-center justify-between gap-2">
-            <a href="#" className="flex shrink-0 items-center gap-2 font-bold text-blue-600">
-              Blue Space
-            </a>
-
-            <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-gray-600">
-              {navItems.map((item) => (
-                <a
-                  key={item.label}
-                  href={item.href}
-                  className="hover:text-blue-600 transition-colors"
-                >
-                  {item.label}
-                </a>
-              ))}
+            <a href="#" className="shrink-0 font-bold text-blue-600">Blue Space</a>
+            <nav className="hidden items-center gap-6 text-sm font-medium text-gray-600 lg:flex">
+              {navItems.map((item) => <a key={item.label} href={item.href} className="transition-colors hover:text-blue-600">{item.label}</a>)}
             </nav>
-
-            <div className="hidden lg:flex items-center gap-3">
-              <Link
-                to="/login"
-                className="text-sm font-medium text-gray-700 hover:text-blue-600 transition-colors"
-              >
-                Sign In
-              </Link>
-              <Link
-                to="/register"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-white bg-blue-600 px-5 py-2.5 rounded-full hover:bg-blue-700 transition-colors"
-              >
-                Get Started
-                <HiOutlineArrowRight className="h-4 w-4" />
-              </Link>
+            <div className="hidden items-center gap-3 lg:flex">
+              <Link to="/login" className="text-sm font-medium text-gray-700 transition-colors hover:text-blue-600">Sign In</Link>
+              <Link to="/register" className="inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-700">Get Started <HiOutlineArrowRight className="h-4 w-4" /></Link>
             </div>
-
-            <button
-              type="button"
-              onClick={() => setOpenMenu((v) => !v)}
-              className="lg:hidden text-gray-900 p-2 rounded-full hover:bg-gray-100 transition-colors"
-              aria-label="Toggle menu"
-            >
+            <button type="button" onClick={() => setOpenMenu((value) => !value)} className="rounded-full p-2 text-gray-900 transition hover:bg-gray-100 lg:hidden" aria-label="Toggle menu" aria-expanded={openMenu}>
               {openMenu ? <HiX className="h-6 w-6" /> : <HiMenu className="h-6 w-6" />}
             </button>
           </div>
         </div>
-
-        {/* Mobile dropdown (rendered below the bar, doesn't stretch the bar) */}
         <AnimatePresence initial={false}>
-        {openMenu && (
-          <motion.div
-            initial={reduceMotion ? false : { opacity: 0, y: -8, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8, scale: 0.98 }}
-            transition={{ duration: 0.2 }}
-            className="absolute top-full right-0 left-0 mt-3 lg:hidden bg-white rounded-3xl border border-gray-100 shadow-lg p-4"
-          >
-            {navItems.map((item) => (
-              <a
-                key={item.label}
-                href={item.href}
-                onClick={() => setOpenMenu(false)}
-                className="block px-3 py-2.5 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 hover:text-blue-600 transition-colors"
-              >
-                {item.label}
-              </a>
-            ))}
-            <div className="flex gap-2 mt-3 pt-3 border-t border-gray-100">
-              <Link
-                to="/login"
-                className="flex-1 text-center text-sm font-medium text-gray-700 border border-gray-200 px-4 py-2.5 rounded-full hover:bg-gray-50 transition-colors"
-              >
-                Sign In
-              </Link>
-              <Link
-                to="/register"
-                className="flex-1 text-center text-sm font-medium text-white bg-blue-600 px-4 py-2.5 rounded-full hover:bg-blue-700 transition-colors"
-              >
-                Get Started
-              </Link>
-            </div>
-          </motion.div>
-        )}
+          {openMenu && (
+            <motion.div
+              initial={reduceMotion ? false : { opacity: 0, y: -8, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8, scale: 0.98 }}
+              transition={{ duration: 0.2 }}
+              className="absolute inset-x-0 top-full mt-3 rounded-3xl border border-gray-100 bg-white p-4 shadow-lg lg:hidden"
+            >
+              {navItems.map((item) => <a key={item.label} href={item.href} onClick={() => setOpenMenu(false)} className="block rounded-xl px-3 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 hover:text-blue-600">{item.label}</a>)}
+              <div className="mt-3 flex gap-2 border-t border-gray-100 pt-3">
+                <Link to="/login" onClick={() => setOpenMenu(false)} className="flex-1 rounded-full border border-gray-200 px-4 py-2.5 text-center text-sm font-medium text-gray-700 transition hover:bg-gray-50">Sign In</Link>
+                <Link to="/register" onClick={() => setOpenMenu(false)} className="flex-1 rounded-full bg-blue-600 px-4 py-2.5 text-center text-sm font-medium text-white transition hover:bg-blue-700">Get Started</Link>
+              </div>
+            </motion.div>
+          )}
         </AnimatePresence>
       </motion.header>
 
@@ -280,18 +351,13 @@ function Landing({ authMode }) {
               <HiOutlineGlobe className="h-4 w-4" />
               Made for Ghana's businesses
             </span> */}
-            <motion.h1
-              className="text-4xl sm:text-5xl xl:text-6xl font-bold leading-tight mb-6"
-              variants={{
-                hidden: { opacity: 0, y: 26 },
-                visible: { opacity: 1, y: 0 },
-              }}
-              transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-            >
-              One Sign Up. <span className="text-blue-500">One Link.</span>
-              <br />
-              Unlimited Possibilities
-            </motion.h1>
+            <TextGenerateEffect
+              as="h1"
+              words="One Sign Up. One Link. Unlimited Possibilities"
+              highlightWords={["Link."]}
+              className="mb-6 max-w-2xl text-4xl leading-tight text-white sm:text-5xl xl:text-6xl"
+              duration={0.38}
+            />
             <motion.p
               className="text-lg text-gray-200 mb-8 max-w-xl"
               variants={{
@@ -334,49 +400,29 @@ function Landing({ authMode }) {
         </div>
       </section>
 
+      <BestSellersSection reduceMotion={reduceMotion} />
+
 {/* How It Works - four hero sections */}
       <section id="how" className="py-16 lg:py-24 bg-blue-600">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <SectionHeading
             light
             title="How It Works"
-            subtitle="How I started — and how you can too. Simple, no technical skills needed."
+            subtitle="How I started â€” and how you can too. Simple, no technical skills needed."
           />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {steps.map((step, idx) => (
-              <motion.div
+          <BentoGrid className="!max-w-none md:auto-rows-[15rem] md:grid-cols-2 lg:grid-cols-4">
+            {steps.map((step, index) => (
+              <BentoGridItem
                 key={step.title}
-                className="flex gap-5 bg-white border border-blue-100 rounded-3xl p-6 sm:p-8 hover:shadow-xl transition-shadow duration-300"
-                initial={reduceMotion ? false : { opacity: 0, y: 28 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.25 }}
-                whileHover={reduceMotion ? undefined : { y: -6, scale: 1.015 }}
-                transition={{ duration: 0.5, delay: idx * 0.08, ease: [0.22, 1, 0.36, 1] }}
-              >
-                <div className="shrink-0">
-                  <motion.div
-                    className="h-14 w-14 rounded-2xl bg-blue-600 text-white flex items-center justify-center"
-                    whileHover={reduceMotion ? undefined : { rotate: [0, -8, 8, 0] }}
-                    transition={{ duration: 0.45 }}
-                  >
-                    <step.icon className="h-7 w-7" />
-                  </motion.div>
-                </div>
-                <div>
-                  <div className="flex items-center gap-3 mb-2">
-                    <span className="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full">
-                      Step {idx + 1}
-                    </span>
-                  </div>
-                  <h3 className="text-xl font-bold text-gray-900 mb-2">
-                    {step.title}
-                  </h3>
-                  <p className="text-gray-500 leading-relaxed">{step.text}</p>
-                </div>
-              </motion.div>
+                className="border-blue-100 bg-white"
+                icon={<div className="grid h-12 w-12 place-items-center rounded-2xl bg-blue-600 text-white"><step.icon className="h-6 w-6" /></div>}
+                title={step.title}
+                description={step.text}
+                header={<span className="text-sm font-semibold text-blue-600">{String(index + 1).padStart(2, "0")}</span>}
+              />
             ))}
-          </div>
+          </BentoGrid>
 
         </div>
       </section>
@@ -387,9 +433,6 @@ function Landing({ authMode }) {
       >
         <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12 lg:px-8">
           <div className="max-w-lg">
-            <span className="mb-4 inline-flex rounded-full bg-blue-100 px-3 py-1 text-sm font-semibold text-blue-700">
-              A closer look
-            </span>
             <h2
               id="walkthrough-heading"
               className="mb-4 text-2xl font-bold text-gray-900 sm:text-3xl"
@@ -402,9 +445,9 @@ function Landing({ authMode }) {
             </p>
           </div>
 
-          <div className="overflow-hidden rounded-3xl bg-blue-600 p-1.5 shadow-2xl ring-1 ring-blue-700/20">
+          <div className="flex justify-center overflow-hidden rounded-3xl bg-gray-900 p-2 shadow-xl ring-1 ring-gray-900/10 sm:p-3">
             <video
-              className="mx-auto block max-h-[32rem] w-full rounded-2xl object-contain"
+              className="block aspect-[734/1496] h-auto max-h-[75vh] w-full max-w-[26rem] rounded-2xl object-contain"
               autoPlay
               controls
               loop
@@ -421,113 +464,60 @@ function Landing({ authMode }) {
       </section>
 
 {/* Why Choose Us / Features hero */}
-      <section id="features" className="py-16 lg:py-24 bg-slate-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-<SectionHeading
-            title="Why Choose Us"
-            subtitle="Everything you need to run a modern online shop, kept beautifully simple."
-          />
+      <section id="features" className="bg-slate-50 py-16 lg:py-24">
+  <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <SectionHeading title="Why Choose Us" subtitle="Everything you need to run a modern online shop, kept beautifully simple." />
+    <BentoGrid className="!max-w-none md:auto-rows-[16rem] lg:grid-cols-4">
+      <BentoGridItem
+        className="md:col-span-2 lg:col-span-2"
+        header={<div className="h-36 overflow-hidden rounded-2xl bg-slate-100 md:h-40"><img src={cart} alt="A customer browsing products" className="h-full w-full object-cover" /></div>}
+        title="Built around the way Ghana does business"
+        description="From market traders in Accra to boutiques in Kumasi, Blue Space adapts to how you already sell."
+      />
+      {features.map((feature) => (
+        <BentoGridItem
+          key={feature.title}
+          icon={<div className="grid h-11 w-11 place-items-center rounded-2xl bg-blue-50 text-blue-600"><feature.icon className="h-5 w-5" /></div>}
+          title={feature.title}
+          description={feature.text}
+        />
+      ))}
+    </BentoGrid>
+  </div>
+</section>
+      <section id="stock-up" className="overflow-hidden bg-blue-600 py-16 text-white lg:py-24">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8">
+          <motion.div
+            initial={reduceMotion ? false : { opacity: 0, x: -24 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <img src={stockUpLogo} alt="Stock Up" className="mb-7 h-9 w-36 object-contain object-left brightness-0 invert" />
+            <h2 className="max-w-xl text-3xl font-bold leading-tight sm:text-4xl lg:text-5xl">Source products and grow your store.</h2>
+            <p className="mt-5 max-w-xl text-lg leading-relaxed text-blue-100">
+              Stock Up connects retailers with suppliers and makes it easy to add products to your online store. Find products to resell and keep your catalogue moving.
+            </p>
+            <Link to="/stock-up" className="mt-8 inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 font-semibold text-blue-700 transition hover:bg-blue-50">
+              Explore Stock Up <ArrowRight size={18} />
+            </Link>
+          </motion.div>
 
-          <div className="grid lg:grid-cols-2 gap-10 lg:gap-14 items-center">
-            <div className="animate-slide-in-left">
-              <h3 className="text-2xl font-bold text-gray-900 mb-4">
-                Built around the way Ghana does business
-              </h3>
-              <p className="text-gray-500 mb-6 leading-relaxed">
-                From market traders in Accra to boutiques in Kumasi, Blue Space
-                adapts to how you already sell. No complicated tools — just a
-                simple way to take your shop online.
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {features.map((f) => (
-                  <motion.div
-                    key={f.title}
-                    className="bg-white border border-gray-200 rounded-2xl p-5 hover:shadow-md transition-shadow duration-300"
-                    initial={reduceMotion ? false : { opacity: 0, y: 20 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, amount: 0.3 }}
-                    whileHover={reduceMotion ? undefined : { y: -5, scale: 1.02 }}
-                    transition={{ duration: 0.45, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
-                  >
-                    <div className="h-10 w-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mb-3">
-                      <f.icon className="h-5 w-5" />
-                    </div>
-                    <h4 className="font-bold text-gray-900 text-sm mb-1">
-                      {f.title}
-                    </h4>
-                    <p className="text-xs text-gray-500">{f.text}</p>
-                  </motion.div>
-                ))}
-              </div>
-            </div>
-
-            <div className="animate-slide-in-right">
-              <motion.div
-                className="bg-white border border-gray-200 rounded-3xl shadow-sm overflow-hidden"
-                initial={reduceMotion ? false : { opacity: 0, x: 28 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                viewport={{ once: true, amount: 0.25 }}
-                whileHover={reduceMotion ? undefined : { y: -5 }}
-                transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-              >
-                <img
-                  src={cart}
-                  alt="Blue Space quality services"
-                  className="w-full h-64 sm:h-80 object-cover"
-                />
-                <div className="p-6">
-                  <div className="flex items-center gap-2 mb-2">
-                    <HiOutlineCheckCircle className="h-5 w-5 text-blue-600" />
-                    <span className="font-semibold text-gray-900">
-                      Quality you can rely on
-                    </span>
-                  </div>
-                  <p className="text-sm text-gray-500 leading-relaxed">
-                    We keep things simple so you can focus on what matters —
-                    serving your customers and growing your business.
-                  </p>
-                </div>
-              </motion.div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-{/* Our Team hero */}
-      <section id="team" className="py-16 lg:py-24 bg-slate-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-<SectionHeading
-            title="Our Team"
-            subtitle="Meet the people behind Blue Space and what drives us."
-          />
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-4xl mx-auto">
-            {team.map((m, idx) => (
-              <motion.div
-                key={m.name}
-                className="bg-white border border-gray-200 rounded-3xl p-6 text-center hover:shadow-lg transition-shadow duration-300"
-                initial={reduceMotion ? false : { opacity: 0, y: 22 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.25 }}
-                whileHover={reduceMotion ? undefined : { y: -6 }}
-                transition={{ duration: 0.5, delay: idx * 0.08, ease: [0.22, 1, 0.36, 1] }}
-              >
-                <motion.div
-                  className="h-28 w-28 rounded-full overflow-hidden mx-auto mb-5 border-4 border-blue-100"
-                  whileHover={reduceMotion ? undefined : { scale: 1.08, rotate: 4 }}
-                  transition={{ duration: 0.25 }}
-                >
-                  <img
-                    src={m.img}
-                    alt={m.name}
-                    className="h-full w-full object-cover"
-                  />
-                </motion.div>
-                <h3 className="text-lg font-bold text-gray-900">{m.name}</h3>
-                <p className="text-sm text-blue-600 font-medium">{m.role}</p>
-              </motion.div>
+          <BentoGrid className="!max-w-none md:auto-rows-[13rem] md:grid-cols-3">
+            {[
+              { icon: Store, title: "Meet suppliers", text: "Browse products from enterprise stores." },
+              { icon: PackageCheck, title: "Build your range", text: "Choose products that fit your customers." },
+              { icon: Truck, title: "Keep moving", text: "Manage sourcing and selling in one place." },
+            ].map((item) => (
+              <BentoGridItem
+                key={item.title}
+                className="border-white/70 bg-white"
+                icon={<div className="grid h-11 w-11 place-items-center rounded-2xl bg-blue-50 text-blue-700"><item.icon className="h-5 w-5" strokeWidth={1.8} /></div>}
+                title={item.title}
+                description={item.text}
+              />
             ))}
-          </div>
+          </BentoGrid>
         </div>
       </section>
 
@@ -536,7 +526,7 @@ function Landing({ authMode }) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 <SectionHeading
             title="Let's Stay Connected"
-            subtitle="Follow us on social media and reach out — we'd love to hear from you."
+            subtitle="Follow us on social media and reach out â€” we'd love to hear from you."
           />
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-start">
@@ -650,7 +640,8 @@ function Landing({ authMode }) {
               <ul className="space-y-2.5 text-sm">
                 <li><a href="#how" className="hover:text-white transition-colors">How It Works</a></li>
                 <li><a href="#features" className="hover:text-white transition-colors">Features</a></li>
-                <li><a href="#team" className="hover:text-white transition-colors">Our Team</a></li>
+                <li><a href="#best-sellers" className="hover:text-white transition-colors">Best Sellers</a></li>
+                <li><a href="#stock-up" className="hover:text-white transition-colors">Stock Up</a></li>
               </ul>
             </div>
 
@@ -681,7 +672,7 @@ function Landing({ authMode }) {
           </div>
 
           <div className="border-t border-gray-800 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm">
-            <p>© {new Date().getFullYear()} Blue Space. Made in Ghana 🇬🇭</p>
+            <p>Â© {new Date().getFullYear()} Blue Space. Made in Ghana ðŸ‡¬ðŸ‡­</p>
             <div className="flex items-center gap-5">
               <a href="/privacy" className="hover:text-white transition-colors">Privacy</a>
               <a href="/terms" className="hover:text-white transition-colors">Terms</a>
