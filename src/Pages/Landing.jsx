@@ -143,10 +143,23 @@ function getBestSellers(products) {
     .slice(0, 8);
 }
 
+function preloadProductImage(src) {
+  return new Promise((resolve) => {
+    if (!src) return resolve(null);
+    const image = new Image();
+    const finish = (loaded) => resolve(loaded && image.naturalWidth > 0 ? src : null);
+    image.onload = () => finish(true);
+    image.onerror = () => finish(false);
+    image.src = src;
+    if (image.complete) finish(true);
+  });
+}
+
 function BestSellersSection({ reduceMotion }) {
   const [sellers, setSellers] = useState([]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -155,12 +168,29 @@ function BestSellersSection({ reduceMotion }) {
         if (!response.ok) throw new Error("Seller spotlight is unavailable");
         return response.json();
       })
-      .then((products) => {
-        if (active && Array.isArray(products)) setSellers(getBestSellers(products));
+      .then(async (products) => {
+        if (!Array.isArray(products)) return [];
+        const candidates = getBestSellers(products);
+        return Promise.all(candidates.map(async (seller) => {
+          const images = await Promise.all(seller.products.slice(0, 4).map((product) => preloadProductImage(product.img)));
+          const readyProducts = seller.products.slice(0, 4).filter((product, index) => images[index]);
+          return readyProducts.length ? { ...seller, products: readyProducts } : null;
+        }));
       })
-      .catch(() => {});
+      .then((readySellers) => {
+        if (!active) return;
+        setSellers(readySellers.filter(Boolean));
+        setLoading(false);
+      })
+      .catch(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (sellers.length || !loading) return;
+    const timer = window.setTimeout(() => setLoading(false), 12000);
+    return () => window.clearTimeout(timer);
+  }, [loading, sellers.length]);
 
   useEffect(() => {
     if (paused || sellers.length < 2 || reduceMotion) return undefined;
@@ -186,7 +216,9 @@ function BestSellersSection({ reduceMotion }) {
           )}
         </div>
 
-        {sellers.length > 0 ? (
+        {loading ? (
+          <div className="h-[26rem] animate-pulse rounded-[2rem] border border-gray-200 bg-slate-200 sm:h-[30rem]" aria-label="Loading seller images" />
+        ) : sellers.length > 0 ? (
           <div
             className="relative"
             onMouseEnter={() => setPaused(true)}
@@ -205,14 +237,15 @@ function BestSellersSection({ reduceMotion }) {
                   <CardBody className="w-full">
                   <motion.article
                     key={seller.id}
-                    initial={reduceMotion ? false : { opacity: 0, x: 34 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={reduceMotion ? undefined : { opacity: 0, x: -34 }}
-                    transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
-                    className="grid overflow-hidden rounded-[2rem] border border-gray-200 bg-slate-50 md:grid-cols-[1.15fr_0.85fr]"
+                    initial={reduceMotion ? false : { opacity: 0, rotateY: 48, scale: 0.94 }}
+                    animate={{ opacity: 1, rotateY: 0, scale: 1 }}
+                    exit={reduceMotion ? undefined : { opacity: 0, rotateY: -48, scale: 0.94 }}
+                    transition={{ duration: 0.72, ease: [0.22, 1, 0.36, 1] }}
+                    className="relative flex min-h-[26rem] items-end justify-end overflow-hidden rounded-[2rem] border border-white/50 bg-slate-900 shadow-xl shadow-slate-900/10 sm:min-h-[30rem] sm:p-3"
+                    style={{ transformStyle: "preserve-3d" }}
                   >
-                    <div className="relative min-h-[19rem] overflow-hidden bg-slate-100 sm:min-h-[26rem]">
-                      <CardItem translateZ={18} className="absolute inset-0 h-full w-full">
+                    <div className="absolute inset-0 overflow-hidden">
+                      <CardItem translateZ={22} className="absolute inset-0 h-full w-full">
                       <motion.img
                         key={featured.img}
                         src={featured.img}
@@ -221,24 +254,27 @@ function BestSellersSection({ reduceMotion }) {
                         initial={reduceMotion ? false : { scale: 1.06 }}
                         animate={{ scale: 1 }}
                         transition={{ duration: 0.8 }}
+                        loading="eager"
+                        decoding="sync"
                         onError={(event) => { event.currentTarget.style.visibility = "hidden"; }}
                       />
                       </CardItem>
-                      <div className="absolute bottom-4 left-4 flex gap-2 sm:bottom-6 sm:left-6">
+                      <div className="absolute inset-0 bg-slate-950/10" />
+                      <div className="absolute left-4 top-4 flex gap-2 sm:left-6 sm:top-6">
                         {seller.products.slice(1, 4).map((product) => (
-                          <img key={product.id || product.img} src={product.img} alt="" className="h-14 w-14 rounded-xl border-2 border-white object-cover shadow-md sm:h-16 sm:w-16" loading="lazy" />
+                          <img key={product.id || product.img} src={product.img} alt="" className="h-14 w-14 rounded-xl border-2 border-white/90 object-cover shadow-lg sm:h-16 sm:w-16" loading="eager" decoding="sync" />
                         ))}
                       </div>
                     </div>
-                    <div className="flex flex-col justify-center p-6 sm:p-10 lg:p-12">
-                      <Store className="mb-5 h-8 w-8 text-blue-600" strokeWidth={1.8} />
+                    <CardItem translateZ={36} className="relative z-10 mb-3 mr-3 w-[calc(100%-1.5rem)] rounded-[1.75rem] border border-white/60 bg-white/75 p-5 shadow-2xl shadow-slate-950/20 backdrop-blur-2xl sm:mb-5 sm:mr-5 sm:w-full sm:max-w-md sm:p-7">
+                      <Store className="mb-4 h-7 w-7 text-blue-700" strokeWidth={1.8} />
                       <h3 className="text-2xl font-bold text-gray-900 sm:text-3xl">{seller.name}</h3>
-                      <p className="mt-3 text-gray-500">{seller.products.length} products available to browse</p>
-                      <p className="mt-8 border-t border-gray-200 pt-5 text-lg font-semibold text-gray-900">{featured.product_name}</p>
-                      <Link to={`/store/${encodeURIComponent(seller.link)}?ref=landing`} className="mt-6 inline-flex h-12 w-fit items-center gap-2 rounded-full bg-blue-600 px-6 font-semibold text-white transition hover:bg-blue-700">
+                      <p className="mt-2 text-sm text-gray-600">{seller.products.length} products available to browse</p>
+                      <p className="mt-5 border-t border-white/80 pt-4 text-base font-semibold text-gray-900">{featured.product_name}</p>
+                      <Link to={`/store/${encodeURIComponent(seller.link)}?ref=landing`} className="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-blue-600 px-5 font-semibold text-white shadow-sm transition hover:bg-blue-700">
                         Visit store <ArrowRight size={18} />
                       </Link>
-                    </div>
+                    </CardItem>
                   </motion.article>
                   </CardBody>
                   </CardContainer>
