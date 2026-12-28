@@ -5,7 +5,6 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowRight, ChevronLeft, ChevronRight, PackageCheck, Store, Truck } from "lucide-react";
 import { API_URL } from "../config";
 import { BentoGrid, BentoGridItem } from "../Components/ui/bento-grid";
-import { CardBody, CardContainer, CardItem } from "../Components/ui/3d-card";
 import { TextGenerateEffect } from "../Components/ui/text-generate-effect";
 import HeroVideo from "../assets/herovideo1.mp4";
 import HowItWorksVideo from "../assets/iPhone-14-PRO-blue-space-gh.vercel.app-41ed262k5-b7_c.webm";
@@ -127,6 +126,7 @@ function getBestSellers(products) {
       id: seller.link,
       name: seller.business_name,
       link: seller.link,
+      banner: seller.banner || seller.banner_image || seller.cover_image || null,
       products: [],
       orders: Number(seller.completed_orders_count ?? seller.orders_count ?? seller.order_count ?? seller.sales_count ?? 0),
     };
@@ -172,9 +172,18 @@ function BestSellersSection({ reduceMotion }) {
         if (!Array.isArray(products)) return [];
         const candidates = getBestSellers(products);
         return Promise.all(candidates.map(async (seller) => {
-          const images = await Promise.all(seller.products.slice(0, 4).map((product) => preloadProductImage(product.img)));
-          const readyProducts = seller.products.slice(0, 4).filter((product, index) => images[index]);
-          return readyProducts.length ? { ...seller, products: readyProducts } : null;
+          let banner = seller.banner;
+          try {
+            const response = await fetch(`${API_URL}/show-products?link=${encodeURIComponent(seller.link)}`, { headers: { Accept: "application/json" } });
+            if (response.ok) {
+              const storeData = await response.json();
+              banner = storeData.banner || storeData.store?.banner || storeData.store?.banner_image || banner;
+            }
+          } catch {
+            banner = seller.banner;
+          }
+          const readyBanner = await preloadProductImage(banner);
+          return readyBanner ? { ...seller, banner: readyBanner } : null;
         }));
       })
       .then((readySellers) => {
@@ -191,12 +200,6 @@ function BestSellersSection({ reduceMotion }) {
     const timer = window.setTimeout(() => setLoading(false), 12000);
     return () => window.clearTimeout(timer);
   }, [loading, sellers.length]);
-
-  useEffect(() => {
-    if (paused || sellers.length < 2 || reduceMotion) return undefined;
-    const timer = window.setInterval(() => setActiveIndex((index) => (index + 1) % sellers.length), 5200);
-    return () => window.clearInterval(timer);
-  }, [paused, reduceMotion, sellers.length]);
 
   const move = (step) => setActiveIndex((index) => (index + step + sellers.length) % sellers.length);
 
@@ -228,59 +231,46 @@ function BestSellersSection({ reduceMotion }) {
             aria-roledescription="carousel"
             aria-label="Best sellers on Blue Space"
           >
-            <AnimatePresence mode="wait" initial={false}>
-              {(() => {
-                const seller = sellers[activeIndex % sellers.length];
-                const featured = seller.products[0];
-                return (
-                  <CardContainer containerClassName="w-full" className="w-full">
-                  <CardBody className="w-full">
-                  <motion.article
-                    key={seller.id}
-                    initial={reduceMotion ? false : { opacity: 0, rotateY: 48, scale: 0.94 }}
-                    animate={{ opacity: 1, rotateY: 0, scale: 1 }}
-                    exit={reduceMotion ? undefined : { opacity: 0, rotateY: -48, scale: 0.94 }}
-                    transition={{ duration: 0.72, ease: [0.22, 1, 0.36, 1] }}
-                    className="relative flex min-h-[26rem] items-end justify-end overflow-hidden rounded-[2rem] border border-white/50 bg-slate-900 shadow-xl shadow-slate-900/10 sm:min-h-[30rem] sm:p-3"
-                    style={{ transformStyle: "preserve-3d" }}
-                  >
-                    <div className="absolute inset-0 overflow-hidden">
-                      <CardItem translateZ={22} className="absolute inset-0 h-full w-full">
-                      <motion.img
-                        key={featured.img}
-                        src={featured.img}
-                        alt={featured.product_name || `${seller.name} featured product`}
-                        className="absolute inset-0 h-full w-full object-cover"
-                        initial={reduceMotion ? false : { scale: 1.06 }}
-                        animate={{ scale: 1 }}
-                        transition={{ duration: 0.8 }}
-                        loading="eager"
-                        decoding="sync"
-                        onError={(event) => { event.currentTarget.style.visibility = "hidden"; }}
-                      />
-                      </CardItem>
-                      <div className="absolute inset-0 bg-slate-950/10" />
-                      <div className="absolute left-4 top-4 flex gap-2 sm:left-6 sm:top-6">
-                        {seller.products.slice(1, 4).map((product) => (
-                          <img key={product.id || product.img} src={product.img} alt="" className="h-14 w-14 rounded-xl border-2 border-white/90 object-cover shadow-lg sm:h-16 sm:w-16" loading="eager" decoding="sync" />
-                        ))}
+            <div className="relative mx-auto flex h-[27rem] w-full items-center justify-center overflow-hidden [perspective:1000px] sm:h-[31rem]">
+              <motion.div
+                className="relative h-0 w-0 [transform-style:preserve-3d]"
+                animate={{ rotateY: -activeIndex * (360 / sellers.length) }}
+                transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <div
+                  className="best-sellers-orbit absolute left-0 top-0 h-0 w-0 [transform-style:preserve-3d]"
+                  style={{ animationPlayState: paused || reduceMotion ? "paused" : "running" }}
+                >
+                  {sellers.map((seller, index) => (
+                    <article
+                      key={seller.id}
+                      className="absolute left-1/2 top-1/2 h-[20rem] w-[13.5rem] overflow-hidden rounded-[1.6rem] border border-white/70 bg-slate-200 shadow-2xl shadow-slate-950/25"
+                      style={{
+                        marginLeft: "-6.75rem",
+                        marginTop: "-10rem",
+                        transform: `rotateY(${index * (360 / sellers.length)}deg) translateZ(240px)`,
+                        transformStyle: "preserve-3d",
+                        backfaceVisibility: "hidden",
+                      }}
+                    >
+                      <img src={seller.banner} alt={`${seller.name} store banner`} className="absolute inset-0 h-full w-full object-cover" loading="eager" decoding="sync" />
+                      <div className="absolute inset-0 bg-slate-950/15" aria-hidden="true" />
+                      <div className="absolute inset-x-2.5 bottom-2.5 rounded-[1.25rem] border border-white/70 bg-white/75 p-4 shadow-lg shadow-slate-950/15 backdrop-blur-xl sm:inset-x-3 sm:bottom-3 sm:p-5">
+                        <div className="mb-3 flex items-center gap-2 text-blue-700">
+                          <Store size={18} strokeWidth={1.8} />
+                          <span className="text-xs font-semibold">Blue Space store</span>
+                        </div>
+                        <h3 className="line-clamp-2 text-lg font-bold leading-tight text-gray-900 sm:text-xl">{seller.name}</h3>
+                        <p className="mt-1.5 text-xs text-gray-600">{seller.products.length} products to explore</p>
+                        <Link to={`/store/${encodeURIComponent(seller.link)}?ref=landing`} className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700">
+                          Visit store <ArrowRight size={16} />
+                        </Link>
                       </div>
-                    </div>
-                    <CardItem translateZ={36} className="relative z-10 mb-3 mr-3 w-[calc(100%-1.5rem)] rounded-[1.75rem] border border-white/60 bg-white/75 p-5 shadow-2xl shadow-slate-950/20 backdrop-blur-2xl sm:mb-5 sm:mr-5 sm:w-full sm:max-w-md sm:p-7">
-                      <Store className="mb-4 h-7 w-7 text-blue-700" strokeWidth={1.8} />
-                      <h3 className="text-2xl font-bold text-gray-900 sm:text-3xl">{seller.name}</h3>
-                      <p className="mt-2 text-sm text-gray-600">{seller.products.length} products available to browse</p>
-                      <p className="mt-5 border-t border-white/80 pt-4 text-base font-semibold text-gray-900">{featured.product_name}</p>
-                      <Link to={`/store/${encodeURIComponent(seller.link)}?ref=landing`} className="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-blue-600 px-5 font-semibold text-white shadow-sm transition hover:bg-blue-700">
-                        Visit store <ArrowRight size={18} />
-                      </Link>
-                    </CardItem>
-                  </motion.article>
-                  </CardBody>
-                  </CardContainer>
-                );
-              })()}
-            </AnimatePresence>
+                    </article>
+                  ))}
+                </div>
+              </motion.div>
+            </div>
             {sellers.length > 1 && (
               <div className="mt-5 flex justify-center gap-2" aria-label="Choose a seller">
                 {sellers.map((seller, index) => (
