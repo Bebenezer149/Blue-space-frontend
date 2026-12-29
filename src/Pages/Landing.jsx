@@ -7,7 +7,6 @@ import { API_URL } from "../config";
 import { BentoGrid, BentoGridItem } from "../Components/ui/bento-grid";
 import { TextGenerateEffect } from "../Components/ui/text-generate-effect";
 import HeroVideo from "../assets/herovideo1.mp4";
-import HowItWorksVideo from "../assets/iPhone-14-PRO-blue-space-gh.vercel.app-41ed262k5-b7_c.webm";
 import cart from "../assets/buying.jpg";
 import stockUpLogo from "../assets/Stock Up-logo/vector/default-monochrome-blue.svg";
 import {
@@ -521,43 +520,7 @@ function Landing({ authMode }) {
         </div>
       </section>
 
-      <section
-        aria-labelledby="walkthrough-heading"
-        className="bg-slate-50 py-16 lg:py-24"
-      >
-        <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12 lg:px-8">
-          <div className="max-w-lg">
-            <h2
-              id="walkthrough-heading"
-              className="mb-4 text-2xl font-bold text-gray-900 sm:text-3xl"
-            >
-              See Blue Space in action
-            </h2>
-            <p className="leading-relaxed text-gray-500">
-              Take a quick tour of the experience and see how simple it is to
-              bring your business online.
-            </p>
-          </div>
-
-          <div className="flex justify-center overflow-hidden rounded-3xl bg-gray-900 p-2 shadow-xl ring-1 ring-gray-900/10 sm:p-3">
-            <video
-              className="block aspect-[734/1496] h-auto max-h-[75vh] w-full max-w-[26rem] rounded-2xl object-contain"
-              autoPlay
-              controls
-              loop
-              muted
-              playsInline
-              preload="metadata"
-              aria-label="Blue Space walkthrough"
-            >
-              <source src={HowItWorksVideo} type="video/webm" />
-              Your browser does not support the video tag.
-            </video>
-          </div>
-        </div>
-      </section>
-
-{/* Why Choose Us / Features hero */}
+      {/* Why Choose Us / Features hero */}
       <section id="features" className="bg-slate-50 py-16 lg:py-24">
   <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
     <SectionHeading title="Why Choose Us" subtitle="Everything you need to run a modern online shop, kept beautifully simple." />
