@@ -411,20 +411,7 @@ html {
   animation: success-check-draw 450ms ease-out 650ms forwards;
 }
 
-.best-sellers-orbit {
-  animation: best-sellers-orbit 36s linear infinite;
-}
-
-@keyframes best-sellers-orbit {
-  from { transform: rotateY(0deg); }
-  to { transform: rotateY(360deg); }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .best-sellers-orbit {
-    animation: none;
-  }
-
   .success-check__circle,
   .success-check__mark {
     animation: none;

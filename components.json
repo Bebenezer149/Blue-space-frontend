@@ -17,7 +17,13 @@
     "lib": "@/lib",
     "hooks": "@/hooks"
   },
+
   "registries": {
-    "@aceternity": "https://ui.aceternity.com/registry/{name}.json"
+    "@aceternity": {
+      "url": "https://ui.aceternity.com/registry/{name}.json",
+      "headers": {
+        "Authorization": "Bearer aceternity_5cb2d9ab107375314e7bf7c3b861ea8d34f2ddc3215ca2bcf2cec3001d2dfd4a"
+      }
+    }
   }
 }
