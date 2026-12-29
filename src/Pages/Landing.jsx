@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import AuthModal from "../Components/AuthModal";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowRight, ChevronLeft, ChevronRight, PackageCheck, Pause, Play, Store, Truck } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, PackageCheck, Store, Truck } from "lucide-react";
 import { API_URL } from "../config";
 import { BentoGrid, BentoGridItem } from "../Components/ui/bento-grid";
 import { TextGenerateEffect } from "../Components/ui/text-generate-effect";
@@ -252,7 +252,6 @@ function BestSellersSection({ reduceMotion }) {
           </div>
           {sellers.length > 1 && (
             <div className="flex items-center gap-2">
-              <button type="button" onClick={() => setPaused((value) => !value)} className="grid h-11 w-11 place-items-center rounded-full border border-white/15 bg-white/5 text-slate-200 transition hover:border-white/40 hover:bg-white/10 hover:text-white" aria-label={paused ? "Play seller slideshow" : "Pause seller slideshow"}>{paused ? <Play size={17} /> : <Pause size={17} />}</button>
               <button type="button" onClick={() => move(-1)} className="grid h-11 w-11 place-items-center rounded-full border border-white/15 bg-white/5 text-slate-200 transition hover:border-white/40 hover:bg-white/10 hover:text-white" aria-label="Previous store"><ChevronLeft size={20} /></button>
               <button type="button" onClick={() => move(1)} className="grid h-11 w-11 place-items-center rounded-full border border-white/15 bg-white/5 text-slate-200 transition hover:border-white/40 hover:bg-white/10 hover:text-white" aria-label="Next store"><ChevronRight size={20} /></button>
             </div>
@@ -299,9 +298,6 @@ function BestSellersSection({ reduceMotion }) {
                   exit={reduceMotion ? undefined : { opacity: 0, y: -10 }}
                   transition={{ duration: reduceMotion ? 0 : 0.55, ease: [0.22, 1, 0.36, 1] }}
                 >
-                  <span className="mb-4 inline-flex w-fit items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-white/85 backdrop-blur-xl">
-                    <Store size={14} /> Featured store
-                  </span>
                   <h3 className="max-w-xl text-3xl font-bold tracking-tight text-white sm:text-4xl lg:text-5xl">{activeSeller.name}</h3>
                   <p className="mt-3 max-w-md text-sm leading-6 text-white/80 sm:text-base">Explore popular picks from this store, ready to shop on Blue Space.</p>
                   <Link to={`/store/${encodeURIComponent(activeSeller.link)}?ref=landing`} className="mt-6 inline-flex h-12 w-fit items-center gap-2 rounded-full border border-white/30 bg-white/15 px-5 font-semibold text-white shadow-lg backdrop-blur-xl transition hover:bg-white/25">
