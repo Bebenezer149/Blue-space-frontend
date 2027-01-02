@@ -1,5 +1,7 @@
+import process from 'node:process';
+
 const SITE_URL = process.env.PUBLIC_SITE_URL || 'https://www.bluespace.live';
-const BACKEND_API = process.env.BACKEND_API || 'https://makola-2.onrender.com/api';
+const BACKEND_API = process.env.BACKEND_API || 'https://makola-pzk5.onrender.com/api';
 
 const escapeHtml = (value) => String(value || '')
   .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -13,18 +15,18 @@ function setMeta(html, attribute, key, tag) {
 export default async function handler(req, res) {
   const slug = String(req.query?.slug || '').trim();
   try {
-    const origin = new URL(req.url, SITE_URL).origin;
+    const origin = new URL(SITE_URL).origin;
     const shellResponse = await fetch(`${origin}/index.html`, { headers: { Accept: 'text/html' } });
     if (!shellResponse.ok) throw new Error('Frontend shell unavailable');
     let html = await shellResponse.text();
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+    res.setHeader('Cache-Control', 'private, no-store');
 
     // This route must always serve the SPA. Store data is only needed to enrich
     // social metadata; the browser loads the store through the normal API path.
     if (!slug || slug.length > 255 || slug.includes('/')) return res.status(200).send(html);
-    const storeResponse = await fetch(`${BACKEND_API}/show-products?link=${encodeURIComponent(slug)}`, { headers: { Accept: 'application/json' } });
-    if (!storeResponse.ok) return res.status(200).send(html);
+    const storeResponse = await fetch(`${BACKEND_API}/show-products?link=${encodeURIComponent(slug)}`, { signal: AbortSignal.timeout(6500), headers: { Accept: 'application/json' } }).catch(() => null);
+    if (!storeResponse?.ok) return res.status(200).send(html);
     const store = await storeResponse.json();
     const name = store.business_name || 'Blue Space store';
     const title = `${name} | Shop on Blue Space`;
@@ -47,10 +49,10 @@ export default async function handler(req, res) {
     return res.status(200).send(html);
   } catch {
     try {
-      const origin = new URL(req.url, SITE_URL).origin;
+      const origin = new URL(SITE_URL).origin;
       const fallback = await fetch(`${origin}/index.html`, { headers: { Accept: 'text/html' } });
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+      res.setHeader('Cache-Control', 'private, no-store');
       return res.status(200).send(await fallback.text());
     } catch {
       return res.status(502).send('Blue Space is temporarily unavailable.');

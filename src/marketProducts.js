@@ -2,11 +2,11 @@ import { API_URL } from "./config";
 
 let pending;
 
-// Share an in-flight request across routes. The browser handles freshness
-// after it settles using the public shelf's Cache-Control header.
+// Share pending requests only. Laravel controls catalogue freshness.
 export function getMarketProducts() {
   if (!pending) {
     pending = fetch(`${API_URL}/market-products?view=shelf`, {
+      cache: "no-store",
       headers: { Accept: "application/json" },
     })
       .then(async (response) => {

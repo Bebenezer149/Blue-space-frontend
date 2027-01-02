@@ -65,6 +65,10 @@ function ContactButton({ href, icon: Icon, label, external }) {
 
 function Store() {
   const { slug } = useParams();
+  return <StoreContent key={slug} slug={slug} />;
+}
+
+function StoreContent({ slug }) {
   const [products, setProducts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [storeData, setStoreData] = useState(null);
@@ -90,13 +94,16 @@ function Store() {
   const [showBuyerGate, setShowBuyerGate] = useState(() => !sessionStorage.getItem("bs_store_buyer_choice"));
   const [guestOrders, setGuestOrders] = useState([]);
   const [guestPhone, setGuestPhone] = useState(localStorage.getItem("bs_guest_phone") || "");
-  const [guestSecret, setGuestSecret] = useState(localStorage.getItem("bs_guest_order_secret") || "");
+  const [guestSecret] = useState(localStorage.getItem("bs_guest_order_secret") || "");
   const [guestHistoryError, setGuestHistoryError] = useState("");
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsLoading(true);
-    fetch(`${API_URL}/show-products?link=${slug}`, {
+    const controller = new AbortController();
+    fetch(`${API_URL}/show-products?link=${encodeURIComponent(slug)}`, {
+      signal: controller.signal,
+      cache: "no-store",
       method: "GET",
       headers: {
         Accept: "application/json",
@@ -127,7 +134,8 @@ function Store() {
         setProfileImageFailed(false);
       })
       .catch(() => {})
-      .finally(() => setIsLoading(false));
+      .finally(() => { if (!controller.signal.aborted) setIsLoading(false); });
+    return () => controller.abort();
   }, [slug]);
 
   useEffect(() => {
@@ -138,9 +146,13 @@ function Store() {
 
   // Reseller listings share enterprise inventory, so refresh public stock and prices while shoppers browse.
   useEffect(() => {
+    if (isLoading) return;
     let active = true;
+    let pending = false;
     const refreshInventory = () => {
-      fetch(`${API_URL}/show-products?link=${encodeURIComponent(slug)}`, { headers: { Accept: "application/json" } })
+      if (pending || document.hidden) return;
+      pending = true;
+      fetch(`${API_URL}/show-products?link=${encodeURIComponent(slug)}`, { cache: "no-store", headers: { Accept: "application/json" } })
         .then((response) => response.json())
         .then((response) => {
           if (!active || !Array.isArray(response.products)) return;
@@ -150,7 +162,8 @@ function Store() {
             return latest ? { ...item, price: latest.price, quantity: Math.min(item.quantity, Number(latest.quantity) || 0) } : item;
           }).filter((item) => item.quantity > 0));
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => { pending = false; });
     };
     const interval = window.setInterval(refreshInventory, 30000);
     window.addEventListener("focus", refreshInventory);
@@ -159,7 +172,7 @@ function Store() {
       window.clearInterval(interval);
       window.removeEventListener("focus", refreshInventory);
     };
-  }, [slug]);
+  }, [slug, isLoading]);
 
   function openProductDetails(product) {
     setViewProductDetails(product);

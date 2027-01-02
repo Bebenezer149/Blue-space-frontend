@@ -1,4 +1,4 @@
-const CACHE_NAME = "bluespace-pwa-v1";
+const CACHE_NAME = "bluespace-pwa-v2";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -26,11 +26,13 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
 
+  if (request.headers.has("Authorization") || url.pathname.startsWith("/api/")) return;
+
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response.ok) {
+          if (response.ok && url.pathname === "/" && !url.search) {
             const copy = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put("/", copy));
           }
@@ -45,8 +47,7 @@ self.addEventListener("fetch", (event) => {
     || url.pathname.startsWith("/icons/")
     || ["/BlueSpace.jpg", "/favicon.svg"].includes(url.pathname);
   if (
-    request.headers.has("Authorization")
-    || !isStaticAsset
+    !isStaticAsset
     || !["script", "style", "image", "font"].includes(request.destination)
   ) return;
   event.respondWith(

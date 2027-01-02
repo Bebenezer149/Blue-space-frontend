@@ -1,5 +1,7 @@
+import process from 'node:process';
+
 const SITE_URL = process.env.PUBLIC_SITE_URL || 'https://www.bluespace.live';
-const BACKEND_API = process.env.BACKEND_API || 'https://makola-2.onrender.com/api';
+const BACKEND_API = process.env.BACKEND_API || 'https://makola-pzk5.onrender.com/api';
 
 const xmlEscape = (value) => String(value || '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&apos;');
 
@@ -16,7 +18,7 @@ export default async function handler(req, res) {
     const urls = [...staticPaths.map((path) => `${SITE_URL}${path}`), ...sellers.filter((seller) => seller.link).map((seller) => `${SITE_URL}/store/${encodeURIComponent(seller.link)}`)];
     const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((url) => `  <url><loc>${xmlEscape(url)}</loc></url>`).join('\n')}\n</urlset>`;
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+    res.setHeader('Cache-Control', 'private, no-store');
     return res.status(200).send(body);
   } catch {
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
