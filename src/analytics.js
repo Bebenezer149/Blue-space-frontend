@@ -1,9 +1,12 @@
-import posthog from "posthog-js";
-
 const projectKey = import.meta.env.VITE_POSTHOG_KEY;
 const isPostHogEnabled = Boolean(projectKey);
 
-if (isPostHogEnabled) {
+async function loadAnalytics() {
+  // Keep analytics off the initial route's network and execution path.
+  if (document.readyState !== "complete") {
+    await new Promise((resolve) => window.addEventListener("load", resolve, { once: true }));
+  }
+  const { default: posthog } = await import("posthog-js");
   posthog.init(projectKey, {
     api_host: import.meta.env.VITE_POSTHOG_HOST || "https://us.i.posthog.com",
     defaults: "2025-05-24",
@@ -36,10 +39,11 @@ if (isPostHogEnabled) {
       return event;
     },
   });
+  return posthog;
 }
 
+const analytics = isPostHogEnabled ? loadAnalytics().catch(() => null) : null;
+
 export function captureEvent(eventName) {
-  if (isPostHogEnabled) {
-    posthog.capture(eventName);
-  }
+  analytics?.then((posthog) => posthog?.capture(eventName));
 }

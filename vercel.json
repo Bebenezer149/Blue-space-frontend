@@ -1,4 +1,8 @@
 {
+  "headers": [{
+    "source": "/assets/(.*)",
+    "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+  }],
   "rewrites": [
     { "source": "/store/:slug", "destination": "/api/store-preview?slug=:slug" },
     { "source": "/sitemap.xml", "destination": "/api/store-sitemap" },

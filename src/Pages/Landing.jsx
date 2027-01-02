@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import AuthModal from "../Components/AuthModal";
+
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowRight, ChevronLeft, ChevronRight, PackageCheck, Store, Truck } from "lucide-react";
-import { API_URL } from "../config";
+import { getMarketProducts } from "../marketProducts";
+import heroPoster from "../assets/hero-poster.webp";
 import { BentoGrid, BentoGridItem } from "../Components/ui/bento-grid";
 import { TextGenerateEffect } from "../Components/ui/text-generate-effect";
 import HeroVideo from "../assets/herovideo1.mp4";
-import cart from "../assets/buying.jpg";
+import cart from "../assets/buying.webp";
 import stockUpLogo from "../assets/Stock Up-logo/vector/default-monochrome-blue.svg";
 import {
   HiMenu,
@@ -115,6 +116,7 @@ function SectionHeading({ title, subtitle, light }) {
   );
 }
 
+const AuthModal = lazy(() => import("../Components/AuthModal"));
 const MIN_FEATURED_PRODUCTS = 3;
 
 function getBestSellers(products) {
@@ -145,20 +147,6 @@ function getBestSellers(products) {
     .slice(0, 8);
 }
 
-function preloadProductImage(src, priority = "auto") {
-  return new Promise((resolve) => {
-    if (!src) return resolve(null);
-    const image = new Image();
-    image.fetchPriority = priority;
-    image.decoding = "async";
-    const finish = (loaded) => resolve(loaded && image.naturalWidth > 0 ? src : null);
-    image.onload = () => finish(true);
-    image.onerror = () => finish(false);
-    image.src = src;
-    if (image.complete) finish(true);
-  });
-}
-
 function BestSellersSection({ reduceMotion }) {
   const [sellers, setSellers] = useState([]);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -175,60 +163,12 @@ function BestSellersSection({ reduceMotion }) {
 
   useEffect(() => {
     let active = true;
-    fetch(`${API_URL}/market-products`, { headers: { Accept: "application/json" } })
-      .then((response) => {
-        if (!response.ok) throw new Error("Seller spotlight is unavailable");
-        return response.json();
+    getMarketProducts()
+      .then((products) => {
+        if (active) setSellers(getBestSellers(products));
       })
-      .then(async (products) => {
-        if (!Array.isArray(products)) {
-          if (active) setLoading(false);
-          return;
-        }
-        const candidates = getBestSellers(products);
-        if (!candidates.length) {
-          if (active) setLoading(false);
-          return;
-        }
-
-        const readySellers = await Promise.all(candidates.map(async (seller, rank) => {
-          let banner = seller.banner;
-          if (!banner) {
-            try {
-              const response = await fetch(`${API_URL}/show-products?link=${encodeURIComponent(seller.link)}`, { headers: { Accept: "application/json" } });
-              if (response.ok) {
-                const storeData = await response.json();
-                banner = storeData.banner || storeData.store?.banner || storeData.store?.banner_image || null;
-              }
-            } catch {
-              banner = null;
-            }
-          }
-
-          const featuredProducts = await Promise.all(seller.products.slice(0, 6).map(async (product) => ({
-            ...product,
-            readyImage: await preloadProductImage(product.img),
-          })));
-          const visibleProducts = featuredProducts.filter((product) => product.readyImage).slice(0, 3);
-          if (visibleProducts.length < MIN_FEATURED_PRODUCTS) return null;
-
-          const readyBanner = await preloadProductImage(banner, rank === 0 ? "high" : "auto")
-            || visibleProducts[0].readyImage;
-
-          return {
-            ...seller,
-            banner: readyBanner,
-            products: visibleProducts,
-            rank,
-          };
-        }));
-
-        if (active) {
-          setSellers(readySellers.filter((seller) => seller?.products.length >= MIN_FEATURED_PRODUCTS));
-          setLoading(false);
-        }
-      })
-      .catch(() => { if (active) setLoading(false); });
+      .catch(() => {})
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
 
@@ -274,14 +214,18 @@ function BestSellersSection({ reduceMotion }) {
               <AnimatePresence mode="wait" initial={false}>
                 <motion.img
                   key={activeSeller.id}
-                  src={activeSeller.banner}
+                  src={activeSeller.banner || activeSeller.products[0]?.img}
+                  onError={(event) => {
+                    const fallback = activeSeller.products[0]?.img;
+                    if (fallback && event.currentTarget.getAttribute("src") !== fallback) event.currentTarget.src = fallback;
+                  }}
                   alt={`${activeSeller.name} store`}
                   className="absolute inset-0 h-full w-full object-cover"
                   initial={reduceMotion ? false : { opacity: 0, scale: 1.025 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={reduceMotion ? undefined : { opacity: 0 }}
                   transition={{ duration: reduceMotion ? 0 : 0.8, ease: [0.22, 1, 0.36, 1] }}
-                  fetchPriority="high"
+                  loading="lazy"
                 />
               </AnimatePresence>
               <div className="absolute inset-0 bg-gradient-to-r from-slate-950/80 via-slate-950/45 to-slate-950/10" />
@@ -309,7 +253,7 @@ function BestSellersSection({ reduceMotion }) {
               <div className="self-end rounded-[1.6rem] border border-white/25 bg-white/15 p-3 shadow-2xl shadow-slate-950/20 backdrop-blur-2xl sm:p-4">
                 <div className="mb-3 flex items-center justify-between px-1">
                   <p className="text-sm font-semibold text-white">Popular picks</p>
-                  <span className="text-xs text-white/70">{activeSeller.products.length} products</span>
+                  <span className="text-xs text-white/70">{Math.min(3, activeSeller.products.length)} products</span>
                 </div>
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
@@ -323,7 +267,14 @@ function BestSellersSection({ reduceMotion }) {
                     {activeSeller.products.slice(0, 3).map((product) => (
                       <Link key={product.id || product.product_id || product.product_name} to={`/store/${encodeURIComponent(activeSeller.link)}?ref=landing`} className="group min-w-0 overflow-hidden rounded-2xl border border-white/20 bg-slate-950/25 transition hover:bg-slate-950/45">
                         <div className="aspect-square overflow-hidden bg-white/10">
-                          <img src={product.readyImage} alt={product.product_name || "Featured product"} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" loading="lazy" decoding="async" />
+                          <img src={product.img} onError={(event) => {
+                            event.currentTarget.hidden = true;
+                            setSellers((current) => current.map((seller) =>
+                              seller.id === activeSeller.id
+                                ? { ...seller, products: seller.products.filter((item) => item !== product) }
+                                : seller
+                            ));
+                          }} alt={product.product_name || "Featured product"} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" loading="lazy" decoding="async" />
                         </div>
                         <div className="p-2.5 sm:p-3">
                           <p className="truncate text-xs font-medium text-white sm:text-sm">{product.product_name}</p>
@@ -409,6 +360,7 @@ function Landing({ authMode }) {
       <section className="relative min-h-screen flex items-center overflow-hidden bg-gray-900">
         <div className="absolute inset-0 z-0">
           <motion.video
+            poster={heroPoster}
             autoPlay
             loop
             muted
@@ -523,7 +475,7 @@ function Landing({ authMode }) {
     <BentoGrid className="!max-w-none md:auto-rows-[16rem] lg:grid-cols-4">
       <BentoGridItem
         className="md:col-span-2 lg:col-span-2"
-        header={<div className="h-36 overflow-hidden rounded-2xl bg-slate-100 md:h-40"><img src={cart} alt="A customer browsing products" className="h-full w-full object-cover" /></div>}
+        header={<div className="h-36 overflow-hidden rounded-2xl bg-slate-100 md:h-40"><img loading="lazy" decoding="async" src={cart} alt="A customer browsing products" className="h-full w-full object-cover" /></div>}
         title="Built around the way Ghana does business"
         description="From market traders in Accra to boutiques in Kumasi, Blue Space adapts to how you already sell."
       />
@@ -733,7 +685,7 @@ function Landing({ authMode }) {
           </div>
         </div>
       </footer>
-      {authMode && <AuthModal mode={authMode} />}
+      {authMode && <Suspense fallback={null}><AuthModal mode={authMode} /></Suspense>}
     </div>
   );
 }

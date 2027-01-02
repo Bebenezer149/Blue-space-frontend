@@ -1,5 +1,5 @@
 import Hero from "../Components/Hero";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Handbag } from "lucide-react";
 import { Smartphone } from "lucide-react";
 import { House } from "lucide-react";
@@ -10,17 +10,28 @@ import { Dumbbell } from "lucide-react";
 import { Link } from "react-router-dom";
 import ProductCard from "../Components/Cards/ProductCard";
 import { useEffect } from "react";
-import { API_URL } from "../config";
+import { getMarketProducts } from "../marketProducts";
 function Marketplace() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [status, setStatus] = useState("loading");
   const [products, setProducts] = useState([]);
   const [expandedCategories, setExpandedCategories] = useState({});
   const initialProductCount = 10;
 
-  const filteredProducts = products.filter((product) =>
-    product.product_name?.toLowerCase().includes(searchQuery.toLowerCase()),
-  );
+  // Each product belongs to one shelf, even when the seller uses a legacy category.
+  const shelves = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    const groups = new Map();
+    for (const product of products) {
+      if (!product.product_name?.toLowerCase().includes(query)) continue;
+      const title = (product.category || "Others").replace(/\s*&\s*/g, " & ")
+        .replace("Jewelries & Accessories", "Jewelry & Accessories");
+      if (!groups.has(title)) groups.set(title, []);
+      groups.get(title).push(product);
+    }
+    return Array.from(groups, ([title, items]) => ({ title, items }));
+  }, [products, searchQuery]);
 
   const handleSearchChange = (event) => {
     setSearchQuery(event.target.value);
@@ -158,19 +169,15 @@ function Marketplace() {
   ];
 
   useEffect(() => {
-    fetch(`${API_URL}/market-products`, {
-      method: "GET",
-      headers: {
-        Accept: "application/json",
-      },
-    })
-      .then((res) => {
-        return res.json();
+    let active = true;
+    getMarketProducts()
+      .then((items) => {
+        if (!active) return;
+        setProducts(items);
+        setStatus("ready");
       })
-      .then((res) => {
-        setProducts(res);
-      })
-      .catch(() => {});
+      .catch(() => { if (active) setStatus("error"); });
+    return () => { active = false; };
   }, []);
 
   return (
@@ -412,23 +419,32 @@ function Marketplace() {
           ))}
         </div>
       </div>
-      {categories.map((item) => {
-        const isExpanded = expandedCategories[item.title];
+      {status === "loading" && <p role="status" className="py-10 text-center">Loading products...</p>}
+      {status === "error" && (
+        <p role="alert" className="py-10 text-center">
+          Unable to load products. <button className="underline" onClick={() => window.location.reload()}>Try again</button>
+        </p>
+      )}
+      {status === "ready" && !shelves.length && (
+        <p className="py-10 text-center text-gray-500">No products found.</p>
+      )}
+      {status === "ready" && shelves.map((shelf) => {
+        const isExpanded = expandedCategories[shelf.title];
         const visibleProducts = isExpanded
-          ? filteredProducts
-          : filteredProducts.slice(0, initialProductCount);
+          ? shelf.items
+          : shelf.items.slice(0, initialProductCount);
 
         return (
-        <section key={item.title} className="mx-4 mt-18">
+        <section key={shelf.title} className="mx-4 mt-18">
           <div className="m-3 flex items-center justify-between gap-4">
-            <h2 className="text-2xl font-semibold">{item.title}</h2>
-            {filteredProducts.length > initialProductCount && (
+            <h2 className="text-2xl font-semibold">{shelf.title}</h2>
+            {shelf.items.length > initialProductCount && (
               <button
                 type="button"
                 onClick={() =>
                   setExpandedCategories((expanded) => ({
                     ...expanded,
-                    [item.title]: !isExpanded,
+                    [shelf.title]: !isExpanded,
                   }))
                 }
                 className="shrink-0 rounded-md bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
@@ -448,11 +464,6 @@ function Marketplace() {
             ))}
           </div>
 
-          {filteredProducts.length === 0 && (
-            <p className="py-10 text-center text-gray-500">
-              No products found.
-            </p>
-          )}
         </section>
         );
       })}

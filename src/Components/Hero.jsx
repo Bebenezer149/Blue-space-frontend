@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
-import hero1 from "../assets/hero1.png";
-import hero2 from "../assets/hero2.png";
-import promotionImage from "../assets/buying.jpg";
+import hero1 from "../assets/hero1.webp";
+import hero2 from "../assets/hero2.webp";
+import promotionImage from "../assets/buying.webp";
 
 const carouselData = [
   { id: 1, url: hero1, placeholder: "Sales" },
@@ -47,6 +47,8 @@ function Hero() {
             src={item.url}
             alt={item.placeholder}
             className="h-full w-full object-cover"
+            fetchPriority={index === 0 ? "high" : "low"}
+            decoding="async"
             loading={index === 0 ? "eager" : "lazy"}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-slate-950/15" />

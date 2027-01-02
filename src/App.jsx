@@ -4,36 +4,37 @@
 // import heroImg from './assets/hero.png'
 // import './App.css'
 import { Routes, Route, useLocation } from "react-router-dom";
-import { useEffect } from "react";
-import ForgotPassword from "./Pages/ForgotPassword";
-import ResetPassword from "./Pages/ResetPassword";
-import Profile from "./Pages/Profile";
-import Landing from "./Pages/Landing";
-import Marketplace from "./Pages/Marketplace";
-import SuccessPage from "./Pages/SuccessPage";
-import Transactions from "./Pages/Transactions";
-import Insights from "./Pages/Insights";
-import BuyForMe from "./Pages/BuyForMe";
+import { lazy, Suspense, useEffect } from "react";
 // import Header from "./Components/Header";
 // import Store from "./Pages/Store";
-import Dashboard from "./Pages/Dashboard";
-import ProductPage from "./Pages/ProductPage";
-import OrderManager from "./Pages/OrderManager";
-import ViewOrder from "./Pages/ViewOrder";
-import OrderConfirmation from "./Pages/OrderConfirmation";
-import BuyerOrders from "./Pages/BuyerOrders";
-import BuyerLogin from "./Pages/BuyerLogin";
-import Store from "./Pages/Store";
 import ProtectedRoute from "./Components/ProtectedRoute";
 import ToastViewport from "./Components/ToastViewport";
 import InstallAppPrompt from "./Components/InstallAppPrompt";
 import SEO from "./Components/SEO";
-import TermsAndConditions from "./Pages/TermsAndConditions";
-import PrivacyPolicy from "./Pages/PrivacyPolicy";
-import AdminDashboard from "./Pages/AdminDashboard";
-import StockUp from "./Pages/StockUp";
 import { API_URL } from "./config";
 import { getVisitorId, trackPlatformEvent } from "./storeTracking";
+
+const ForgotPassword = lazy(() => import("./Pages/ForgotPassword"));
+const ResetPassword = lazy(() => import("./Pages/ResetPassword"));
+const Profile = lazy(() => import("./Pages/Profile"));
+const Landing = lazy(() => import("./Pages/Landing"));
+const Marketplace = lazy(() => import("./Pages/Marketplace"));
+const SuccessPage = lazy(() => import("./Pages/SuccessPage"));
+const Transactions = lazy(() => import("./Pages/Transactions"));
+const Insights = lazy(() => import("./Pages/Insights"));
+const BuyForMe = lazy(() => import("./Pages/BuyForMe"));
+const Dashboard = lazy(() => import("./Pages/Dashboard"));
+const ProductPage = lazy(() => import("./Pages/ProductPage"));
+const OrderManager = lazy(() => import("./Pages/OrderManager"));
+const ViewOrder = lazy(() => import("./Pages/ViewOrder"));
+const OrderConfirmation = lazy(() => import("./Pages/OrderConfirmation"));
+const BuyerOrders = lazy(() => import("./Pages/BuyerOrders"));
+const BuyerLogin = lazy(() => import("./Pages/BuyerLogin"));
+const Store = lazy(() => import("./Pages/Store"));
+const TermsAndConditions = lazy(() => import("./Pages/TermsAndConditions"));
+const PrivacyPolicy = lazy(() => import("./Pages/PrivacyPolicy"));
+const AdminDashboard = lazy(() => import("./Pages/AdminDashboard"));
+const StockUp = lazy(() => import("./Pages/StockUp"));
 
 const adminDashboardPath = "room/admin";
 
@@ -154,7 +155,7 @@ function App() {
       <PlatformVisitTracker />
       <ToastViewport />
       <InstallAppPrompt />
-      {/* <Header/> */}
+      <Suspense fallback={<div role="status" className="p-8 text-center text-slate-600">Loading...</div>}>
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Landing authMode="login" />} />
@@ -255,6 +256,7 @@ function App() {
         {adminDashboardPath && <Route path={`/${adminDashboardPath}`} element={<AdminDashboard />} />}
         
       </Routes>
+      </Suspense>
     </>
   );
 }
